@@ -1,8 +1,8 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
+import { router, useLocalSearchParams } from "expo-router";
 import React, { useState } from "react";
 import {
   View,
@@ -24,6 +24,7 @@ export default function WorkerProfileScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [following, setFollowing] = useState(false);
+  const [activeTab, setActiveTab] = useState<"work" | "reviews">("work");
 
   const worker = MOCK_WORKERS.find((w) => w.id === id);
   const workerPosts = MOCK_POSTS.filter((p) => p.workerId === id);
@@ -41,346 +42,464 @@ export default function WorkerProfileScreen() {
     if (Platform.OS !== "web") {
       Linking.openURL(`tel:${worker!.phone}`);
     } else {
-      Alert.alert("Call", `${worker!.name}: ${worker!.phone}`);
+      Alert.alert("Call", `${worker!.name}\n${worker!.phone}`);
     }
   }
 
   function handleWhatsApp() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const num = worker!.phone.replace(/\D/g, "");
-    const url = `https://wa.me/${num}?text=Hi, I found you on Index app. Are you available?`;
-    Linking.openURL(url);
-  }
-
-  function handleFollow() {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setFollowing((f) => !f);
+    Linking.openURL(`https://wa.me/${num}?text=Hi, I found you on Index app. Are you available?`);
   }
 
   const s = styles(colors);
+  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
 
   return (
-    <ScrollView
-      style={s.container}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-    >
-      <View style={s.heroContainer}>
+    <View style={s.container}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
         <LinearGradient
-          colors={[colors.primary, "#FF9B35"]}
-          style={s.heroBg}
+          colors={[colors.navy, colors.navyMid]}
+          style={[s.hero, { paddingTop: topPad + 14 }]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-        />
-
-        <TouchableOpacity
-          style={[s.backBtn, { top: insets.top + (Platform.OS === "web" ? 67 : 12) }]}
-          onPress={() => router.back()}
         >
-          <Feather name="arrow-left" size={20} color="#fff" />
-        </TouchableOpacity>
+          <TouchableOpacity style={s.backBtn} onPress={() => router.back()}>
+            <Feather name="arrow-left" size={18} color="#fff" />
+          </TouchableOpacity>
 
-        <View style={s.heroContent}>
-          <View style={s.avatarRing}>
-            <Image
-              source={{ uri: worker.avatar }}
-              style={s.avatar}
-              contentFit="cover"
+          <View style={s.heroBody}>
+            <View style={s.avatarWrap}>
+              <Image source={{ uri: worker.avatar }} style={s.avatar} contentFit="cover" />
+              <View style={[s.onlineRing, { borderColor: colors.navyMid }]}>
+                <View style={[s.onlineDot, { backgroundColor: colors.success }]} />
+              </View>
+            </View>
+            <View style={s.heroInfo}>
+              <View style={s.nameRow}>
+                <Text style={s.name}>{worker.name}</Text>
+                {worker.isVerified && (
+                  <View style={s.verifiedBadge}>
+                    <Feather name="check" size={11} color="#fff" />
+                  </View>
+                )}
+              </View>
+              <Text style={s.category}>{worker.category}</Text>
+              <View style={s.locationRow}>
+                <Feather name="map-pin" size={12} color="rgba(255,255,255,0.6)" />
+                <Text style={s.locationText}>{worker.location}</Text>
+                <Text style={s.distanceChip}>{worker.distance}</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={s.statsRow}>
+            <View style={s.statItem}>
+              <Text style={s.statNum}>{worker.postCount}</Text>
+              <Text style={s.statLabel}>Projects</Text>
+            </View>
+            <View style={s.statSep} />
+            <View style={s.statItem}>
+              <Text style={s.statNum}>{worker.followers + (following ? 1 : 0)}</Text>
+              <Text style={s.statLabel}>Followers</Text>
+            </View>
+            <View style={s.statSep} />
+            <View style={s.statItem}>
+              <View style={s.ratingRow}>
+                <Feather name="star" size={14} color="#F5A623" />
+                <Text style={s.statNum}>{worker.rating}</Text>
+              </View>
+              <Text style={s.statLabel}>{worker.reviewCount} reviews</Text>
+            </View>
+          </View>
+        </LinearGradient>
+
+        <View style={s.actionBar}>
+          <TouchableOpacity
+            style={[s.followBtn, following && s.followBtnActive]}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setFollowing((f) => !f);
+            }}
+            activeOpacity={0.85}
+          >
+            <Feather
+              name={following ? "user-check" : "user-plus"}
+              size={16}
+              color={following ? colors.primary : "#fff"}
             />
-          </View>
-
-          <View style={s.heroInfo}>
-            <View style={s.nameRow}>
-              <Text style={s.name}>{worker.name}</Text>
-              {worker.isVerified && (
-                <View style={s.verifiedBadge}>
-                  <Feather name="check" size={12} color="#fff" />
-                </View>
-              )}
+            <Text style={[s.followBtnText, following && s.followBtnTextActive]}>
+              {following ? "Following" : "Follow"}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.iconBtn} onPress={handleCall} activeOpacity={0.85}>
+            <LinearGradient colors={[colors.primary, "#FF9B35"]} style={s.iconBtnGrad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+              <Feather name="phone" size={18} color="#fff" />
+            </LinearGradient>
+          </TouchableOpacity>
+          <TouchableOpacity style={s.iconBtn} onPress={handleWhatsApp} activeOpacity={0.85}>
+            <View style={[s.iconBtnGrad, { backgroundColor: "#25D366" }]}>
+              <Feather name="message-circle" size={18} color="#fff" />
             </View>
-            <Text style={s.category}>{worker.category}</Text>
-            <View style={s.locationRow}>
-              <Feather name="map-pin" size={13} color="rgba(255,255,255,0.8)" />
-              <Text style={s.locationText}>{worker.location}</Text>
-              <Text style={s.distanceText}> · {worker.distance}</Text>
-            </View>
-          </View>
+          </TouchableOpacity>
         </View>
 
-        <View style={s.statsRow}>
-          <View style={s.stat}>
-            <Text style={s.statNum}>{worker.postCount}</Text>
-            <Text style={s.statLabel}>Posts</Text>
-          </View>
-          <View style={s.statDivider} />
-          <View style={s.stat}>
-            <Text style={s.statNum}>{worker.followers + (following ? 1 : 0)}</Text>
-            <Text style={s.statLabel}>Followers</Text>
-          </View>
-          <View style={s.statDivider} />
-          <View style={s.stat}>
-            <View style={s.ratingRow}>
-              <Feather name="star" size={14} color="#FFD700" />
-              <Text style={s.statNum}>{worker.rating}</Text>
-            </View>
-            <Text style={s.statLabel}>{worker.reviewCount} reviews</Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={s.actionBar}>
-        <TouchableOpacity
-          style={[s.primaryBtn, following && s.primaryBtnFollowed]}
-          onPress={handleFollow}
-          activeOpacity={0.85}
-        >
-          <Feather
-            name={following ? "user-check" : "user-plus"}
-            size={16}
-            color={following ? colors.primary : "#fff"}
-          />
-          <Text style={[s.primaryBtnText, following && s.primaryBtnTextFollowed]}>
-            {following ? "Following" : "Follow"}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={s.iconActionBtn} onPress={handleCall}>
-          <Feather name="phone" size={20} color={colors.primary} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[s.iconActionBtn, s.whatsappBtn]}
-          onPress={handleWhatsApp}
-        >
-          <Feather name="message-circle" size={20} color="#25D366" />
-        </TouchableOpacity>
-      </View>
-
-      {worker.bio && (
-        <View style={s.bioSection}>
-          <Text style={s.bioLabel}>About</Text>
-          <Text style={s.bioText}>{worker.bio}</Text>
-        </View>
-      )}
-
-      <View style={s.workSection}>
-        <Text style={s.sectionTitle}>Work Gallery</Text>
-        {workerPosts.length > 0 ? (
-          <View style={s.postGrid}>
-            {workerPosts.map((post) => (
-              <Image
-                key={post.id}
-                source={{ uri: post.imageUrl }}
-                style={s.postThumb}
-                contentFit="cover"
-              />
-            ))}
-          </View>
-        ) : (
-          <View style={s.emptyGallery}>
-            <Feather name="image" size={32} color={colors.mutedForeground} />
-            <Text style={s.emptyGalleryText}>No posts yet</Text>
+        {worker.bio && (
+          <View style={s.bioCard}>
+            <Text style={s.bioLabel}>About</Text>
+            <Text style={s.bio}>{worker.bio}</Text>
           </View>
         )}
-      </View>
 
-      <View style={s.contactCard}>
-        <Text style={s.contactTitle}>Contact {worker.name.split(" ")[0]}</Text>
-        <Text style={s.contactPhone}>{worker.phone}</Text>
-        <TouchableOpacity style={s.callBtn} onPress={handleCall} activeOpacity={0.85}>
-          <Feather name="phone" size={18} color="#fff" />
-          <Text style={s.callBtnText}>Call Now</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={s.waBtn} onPress={handleWhatsApp} activeOpacity={0.85}>
-          <Feather name="message-circle" size={18} color="#25D366" />
-          <Text style={s.waBtnText}>WhatsApp</Text>
+        <View style={s.infoCards}>
+          <View style={s.infoCard}>
+            <View style={[s.infoCardIcon, { backgroundColor: colors.accent }]}>
+              <Feather name="dollar-sign" size={16} color={colors.primary} />
+            </View>
+            <Text style={s.infoCardNum}>₹299+</Text>
+            <Text style={s.infoCardLabel}>Starting price</Text>
+          </View>
+          <View style={s.infoCard}>
+            <View style={[s.infoCardIcon, { backgroundColor: "#E8F5E9" }]}>
+              <Feather name="clock" size={16} color={colors.success} />
+            </View>
+            <Text style={s.infoCardNum}>~30 min</Text>
+            <Text style={s.infoCardLabel}>Response time</Text>
+          </View>
+          <View style={s.infoCard}>
+            <View style={[s.infoCardIcon, { backgroundColor: "#FFF3E0" }]}>
+              <Feather name="award" size={16} color="#FB8C00" />
+            </View>
+            <Text style={s.infoCardNum}>12 yrs</Text>
+            <Text style={s.infoCardLabel}>Experience</Text>
+          </View>
+        </View>
+
+        <View style={s.portfolioSection}>
+          <View style={s.sectionHeader}>
+            <TouchableOpacity
+              style={[s.tabPill, activeTab === "work" && s.tabPillActive]}
+              onPress={() => setActiveTab("work")}
+            >
+              <Text style={[s.tabPillText, activeTab === "work" && s.tabPillTextActive]}>
+                Work Portfolio
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[s.tabPill, activeTab === "reviews" && s.tabPillActive]}
+              onPress={() => setActiveTab("reviews")}
+            >
+              <Text style={[s.tabPillText, activeTab === "reviews" && s.tabPillTextActive]}>
+                Reviews
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {activeTab === "work" ? (
+            workerPosts.length > 0 ? (
+              <View style={s.grid}>
+                {workerPosts.map((p) => (
+                  <View key={p.id} style={s.gridItem}>
+                    <Image source={{ uri: p.imageUrl }} style={s.gridImage} contentFit="cover" />
+                    <View style={s.gridOverlay}>
+                      <Text style={s.gridCaption} numberOfLines={2}>{p.caption}</Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View style={s.emptyPortfolio}>
+                <Feather name="image" size={28} color={colors.mutedForeground} />
+                <Text style={s.emptyText}>No work photos yet</Text>
+              </View>
+            )
+          ) : (
+            <View style={s.reviewsPlaceholder}>
+              {[1, 2, 3].map((i) => (
+                <View key={i} style={s.reviewCard}>
+                  <View style={s.reviewHeader}>
+                    <Image
+                      source={{ uri: `https://i.pravatar.cc/50?img=${i * 10}` }}
+                      style={s.reviewAvatar}
+                      contentFit="cover"
+                    />
+                    <View style={s.reviewMeta}>
+                      <Text style={s.reviewName}>Customer {i}</Text>
+                      <Text style={s.reviewStars}>{"★".repeat(5)}</Text>
+                    </View>
+                    <Text style={s.reviewTime}>{i}w ago</Text>
+                  </View>
+                  <Text style={s.reviewText}>
+                    {["Excellent work! Very professional and punctual.", "Great service, highly recommend!", "Quick and quality work. Will hire again."][i - 1]}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+
+      <View style={[s.bottomBar, { paddingBottom: insets.bottom + 8 }]}>
+        <View style={s.bottomPrice}>
+          <Text style={s.bottomPriceLabel}>Starting from</Text>
+          <Text style={s.bottomPriceValue}>₹299</Text>
+        </View>
+        <TouchableOpacity style={s.bookBtn} onPress={handleCall} activeOpacity={0.9}>
+          <Feather name="phone" size={16} color="#fff" />
+          <Text style={s.bookBtnText}>Contact Now</Text>
         </TouchableOpacity>
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 function styles(colors: ReturnType<typeof useColors>) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    heroContainer: {
-      paddingBottom: 0,
-      position: "relative",
-    },
-    heroBg: {
-      position: "absolute",
-      top: 0,
-      left: 0,
-      right: 0,
-      height: 220,
+    hero: {
+      paddingHorizontal: 20,
+      paddingBottom: 20,
+      gap: 18,
     },
     backBtn: {
-      position: "absolute",
-      left: 16,
-      zIndex: 10,
       width: 36,
       height: 36,
-      borderRadius: 18,
-      backgroundColor: "rgba(0,0,0,0.25)",
+      borderRadius: 10,
+      backgroundColor: "rgba(255,255,255,0.12)",
       alignItems: "center",
       justifyContent: "center",
     },
-    heroContent: {
-      paddingTop: Platform.OS === "web" ? 120 : 70,
-      paddingHorizontal: 20,
+    heroBody: {
       flexDirection: "row",
-      alignItems: "flex-end",
-      gap: 14,
-      paddingBottom: 16,
+      alignItems: "center",
+      gap: 16,
     },
-    avatarRing: {
-      width: 84,
-      height: 84,
-      borderRadius: 42,
-      borderWidth: 3,
-      borderColor: "#fff",
-      overflow: "hidden",
-      backgroundColor: colors.border,
+    avatarWrap: { position: "relative" },
+    avatar: {
+      width: 76,
+      height: 76,
+      borderRadius: 20,
+      borderWidth: 2.5,
+      borderColor: "rgba(255,255,255,0.25)",
     },
-    avatar: { width: "100%", height: "100%" },
-    heroInfo: { flex: 1, gap: 3, paddingBottom: 4 },
-    nameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-    name: { fontSize: 20, fontWeight: "800", color: "#fff" },
+    onlineRing: {
+      position: "absolute",
+      bottom: -2,
+      right: -2,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      borderWidth: 2.5,
+      backgroundColor: "transparent",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    onlineDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    heroInfo: { flex: 1, gap: 5 },
+    nameRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+    name: { fontSize: 20, fontWeight: "800", color: "#fff", flex: 1 },
     verifiedBadge: {
       width: 20,
       height: 20,
-      borderRadius: 10,
-      backgroundColor: "rgba(255,255,255,0.3)",
+      borderRadius: 6,
+      backgroundColor: "#2196F3",
       alignItems: "center",
       justifyContent: "center",
     },
-    category: { fontSize: 14, color: "rgba(255,255,255,0.9)", fontWeight: "600" },
-    locationRow: { flexDirection: "row", alignItems: "center", gap: 3 },
-    locationText: { fontSize: 12, color: "rgba(255,255,255,0.8)" },
-    distanceText: { fontSize: 12, color: "rgba(255,255,255,0.7)" },
+    category: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: "rgba(255,255,255,0.75)",
+    },
+    locationRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+    locationText: { fontSize: 12, color: "rgba(255,255,255,0.6)", flex: 1 },
+    distanceChip: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.primary,
+      backgroundColor: colors.accent,
+      paddingHorizontal: 7,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
     statsRow: {
       flexDirection: "row",
-      backgroundColor: colors.card,
-      marginHorizontal: 16,
-      borderRadius: colors.radius,
-      paddingVertical: 14,
-      marginTop: 0,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
-      shadowRadius: 8,
-      elevation: 3,
-      marginBottom: 4,
+      backgroundColor: "rgba(255,255,255,0.1)",
+      borderRadius: 14,
+      paddingVertical: 12,
     },
-    stat: { flex: 1, alignItems: "center", gap: 2 },
-    statNum: { fontSize: 17, fontWeight: "800", color: colors.foreground },
-    statLabel: { fontSize: 11, color: colors.mutedForeground },
-    statDivider: { width: 1, height: 30, backgroundColor: colors.border },
-    ratingRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+    statItem: { flex: 1, alignItems: "center", gap: 2 },
+    statNum: { fontSize: 16, fontWeight: "800", color: "#fff" },
+    statLabel: { fontSize: 10, color: "rgba(255,255,255,0.55)" },
+    statSep: { width: 1, height: 28, backgroundColor: "rgba(255,255,255,0.12)", alignSelf: "center" },
+    ratingRow: { flexDirection: "row", alignItems: "center", gap: 4 },
     actionBar: {
       flexDirection: "row",
       gap: 10,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
+      padding: 16,
+      backgroundColor: colors.card,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
     },
-    primaryBtn: {
+    followBtn: {
       flex: 1,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
-      backgroundColor: colors.primary,
-      borderRadius: colors.radius,
-      paddingVertical: 11,
+      backgroundColor: colors.navy,
+      borderRadius: 12,
+      paddingVertical: 12,
     },
-    primaryBtnFollowed: {
+    followBtnActive: {
       backgroundColor: colors.accent,
       borderWidth: 1.5,
       borderColor: colors.primary,
     },
-    primaryBtnText: { fontSize: 15, fontWeight: "700", color: "#fff" },
-    primaryBtnTextFollowed: { color: colors.primary },
-    iconActionBtn: {
-      width: 46,
-      height: 46,
-      borderRadius: colors.radius,
-      backgroundColor: colors.secondary,
+    followBtnText: { fontSize: 14, fontWeight: "700", color: "#fff" },
+    followBtnTextActive: { color: colors.primary },
+    iconBtn: { width: 48, height: 48 },
+    iconBtnGrad: {
+      flex: 1,
+      borderRadius: 12,
       alignItems: "center",
       justifyContent: "center",
-      borderWidth: 1,
-      borderColor: colors.border,
     },
-    whatsappBtn: { borderColor: "#25D36622" },
-    bioSection: {
-      paddingHorizontal: 16,
-      paddingVertical: 12,
+    bioCard: {
+      backgroundColor: colors.card,
+      padding: 16,
+      marginTop: 10,
+      marginHorizontal: 16,
+      borderRadius: colors.radius,
       gap: 6,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
+      shadowColor: "#8895A7",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.07,
+      shadowRadius: 8,
+      elevation: 2,
     },
-    bioLabel: { fontSize: 14, fontWeight: "700", color: colors.foreground },
-    bioText: { fontSize: 14, color: colors.mutedForeground, lineHeight: 21 },
-    workSection: {
-      paddingTop: 16,
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
+    bioLabel: { fontSize: 12, fontWeight: "700", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.6 },
+    bio: { fontSize: 14, color: colors.foreground, lineHeight: 21 },
+    infoCards: {
+      flexDirection: "row",
+      paddingHorizontal: 16,
+      paddingTop: 12,
       gap: 10,
     },
-    sectionTitle: {
-      fontSize: 16,
-      fontWeight: "700",
-      color: colors.foreground,
-      paddingHorizontal: 16,
-    },
-    postGrid: { flexDirection: "row", flexWrap: "wrap" },
-    postThumb: {
-      width: "33.33%",
-      aspectRatio: 1,
-      backgroundColor: colors.border,
-      borderWidth: 1,
-      borderColor: "#fff",
-    },
-    emptyGallery: {
+    infoCard: {
+      flex: 1,
+      backgroundColor: colors.card,
+      borderRadius: colors.radius,
+      padding: 12,
       alignItems: "center",
-      paddingVertical: 32,
+      gap: 5,
+      shadowColor: "#8895A7",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.07,
+      shadowRadius: 8,
+      elevation: 2,
+    },
+    infoCardIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    infoCardNum: { fontSize: 14, fontWeight: "800", color: colors.foreground },
+    infoCardLabel: { fontSize: 10, color: colors.mutedForeground, textAlign: "center" },
+    portfolioSection: {
+      marginTop: 16,
+      backgroundColor: colors.card,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      paddingBottom: 8,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      gap: 8,
+      padding: 14,
+    },
+    tabPill: {
+      paddingHorizontal: 16,
+      paddingVertical: 7,
+      borderRadius: 20,
+      backgroundColor: colors.secondary,
+    },
+    tabPillActive: { backgroundColor: colors.navy },
+    tabPillText: { fontSize: 13, fontWeight: "600", color: colors.mutedForeground },
+    tabPillTextActive: { color: "#fff" },
+    grid: { flexDirection: "row", flexWrap: "wrap", gap: 2, paddingHorizontal: 14 },
+    gridItem: {
+      width: "48.5%",
+      aspectRatio: 1,
+      borderRadius: 10,
+      overflow: "hidden",
+    },
+    gridImage: { width: "100%", height: "100%", backgroundColor: colors.border },
+    gridOverlay: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      backgroundColor: "rgba(15,27,53,0.65)",
+      padding: 8,
+    },
+    gridCaption: { fontSize: 10, color: "#fff", lineHeight: 14 },
+    emptyPortfolio: {
+      alignItems: "center",
+      paddingVertical: 40,
       gap: 8,
     },
-    emptyGalleryText: { fontSize: 13, color: colors.mutedForeground },
-    contactCard: {
-      margin: 16,
-      padding: 20,
-      backgroundColor: colors.card,
-      borderRadius: colors.radius * 1.5,
-      gap: 12,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.06,
-      shadowRadius: 8,
-      elevation: 3,
+    emptyText: { fontSize: 13, color: colors.mutedForeground },
+    reviewsPlaceholder: {
+      paddingHorizontal: 14,
+      gap: 10,
     },
-    contactTitle: { fontSize: 16, fontWeight: "700", color: colors.foreground },
-    contactPhone: { fontSize: 14, color: colors.mutedForeground },
-    callBtn: {
+    reviewCard: {
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      padding: 12,
+      gap: 8,
+    },
+    reviewHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
+    reviewAvatar: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.border },
+    reviewMeta: { flex: 1, gap: 2 },
+    reviewName: { fontSize: 13, fontWeight: "700", color: colors.foreground },
+    reviewStars: { fontSize: 11, color: "#F5A623" },
+    reviewTime: { fontSize: 11, color: colors.mutedForeground },
+    reviewText: { fontSize: 13, color: colors.foreground, lineHeight: 19 },
+    bottomBar: {
+      position: "absolute",
+      bottom: 0,
+      left: 0,
+      right: 0,
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      backgroundColor: colors.card,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      gap: 14,
+    },
+    bottomPrice: { gap: 1 },
+    bottomPriceLabel: { fontSize: 11, color: colors.mutedForeground },
+    bottomPriceValue: { fontSize: 20, fontWeight: "800", color: colors.foreground },
+    bookBtn: {
+      flex: 1,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 8,
       backgroundColor: colors.primary,
-      borderRadius: colors.radius,
-      paddingVertical: 13,
+      borderRadius: 14,
+      paddingVertical: 14,
     },
-    callBtnText: { fontSize: 16, fontWeight: "700", color: "#fff" },
-    waBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      backgroundColor: "#E8FFF0",
-      borderRadius: colors.radius,
-      paddingVertical: 13,
-      borderWidth: 1,
-      borderColor: "#25D36633",
-    },
-    waBtnText: { fontSize: 16, fontWeight: "700", color: "#25D366" },
+    bookBtnText: { fontSize: 16, fontWeight: "800", color: "#fff" },
   });
 }

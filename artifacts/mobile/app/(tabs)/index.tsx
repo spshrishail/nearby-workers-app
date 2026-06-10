@@ -1,5 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useState, useCallback } from "react";
 import {
@@ -10,180 +11,293 @@ import {
   TouchableOpacity,
   Platform,
   RefreshControl,
+  ScrollView,
+  Dimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import CategoryFilter from "@/components/CategoryFilter";
-import PostCard from "@/components/PostCard";
-import StoryReel from "@/components/StoryReel";
-import { MOCK_POSTS } from "@/constants/mockData";
+import ProjectCard from "@/components/ProjectCard";
+import ServiceCategoryGrid from "@/components/ServiceCategoryGrid";
+import WorkerCard from "@/components/WorkerCard";
+import { MOCK_POSTS, MOCK_WORKERS } from "@/constants/mockData";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 import { Post } from "@/types";
 
-export default function FeedScreen() {
+const { width: W } = Dimensions.get("window");
+
+export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const [selectedCategory, setSelectedCategory] = useState("all");
   const [posts, setPosts] = useState<Post[]>(MOCK_POSTS);
   const [refreshing, setRefreshing] = useState(false);
 
-  const filtered =
-    selectedCategory === "all"
-      ? posts
-      : posts.filter(
-          (p) =>
-            p.workerCategory.toLowerCase().replace(" ", "_") ===
-              selectedCategory ||
-            p.workerCategory.toLowerCase() === selectedCategory
-        );
-
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await new Promise((r) => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, 900));
     setRefreshing(false);
   }, []);
 
-  function handleLikeToggle(postId: string) {
+  function handleLike(id: string) {
     setPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId ? { ...p, isLiked: !p.isLiked } : p
-      )
-    );
-  }
-
-  function handleSaveToggle(postId: string) {
-    setPosts((prev) =>
-      prev.map((p) =>
-        p.id === postId ? { ...p, isSaved: !p.isSaved } : p
-      )
+      prev.map((p) => (p.id === id ? { ...p, isLiked: !p.isLiked } : p))
     );
   }
 
   const s = styles(colors);
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
 
-  return (
-    <View style={s.container}>
-      <View style={[s.header, { paddingTop: topPad + 10 }]}>
-        <Text style={s.logoText}>Index</Text>
-        <View style={s.headerRight}>
-          {user?.location && (
-            <View style={s.locationChip}>
-              <Feather name="map-pin" size={12} color={colors.primary} />
-              <Text style={s.locationChipText} numberOfLines={1}>
-                {user.location.address.split(",")[0]}
-              </Text>
-            </View>
-          )}
-          <TouchableOpacity onPress={() => {}} style={s.iconBtn}>
-            <Feather name="message-circle" size={24} color={colors.foreground} />
+  const header = (
+    <View>
+      <LinearGradient
+        colors={[colors.navy, colors.navyMid]}
+        style={[s.hero, { paddingTop: topPad + 14 }]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <View style={s.heroTop}>
+          <View style={s.greetBlock}>
+            <Text style={s.greetSub}>Welcome back 👋</Text>
+            <Text style={s.greetName}>{user?.name?.split(" ")[0] ?? "there"}</Text>
+          </View>
+          <View style={s.heroRight}>
+            {user?.avatar ? (
+              <Image source={{ uri: user.avatar }} style={s.userAvatar} contentFit="cover" />
+            ) : (
+              <View style={s.userAvatarFallback}>
+                <Feather name="user" size={18} color="#fff" />
+              </View>
+            )}
+          </View>
+        </View>
+
+        {user?.location && (
+          <TouchableOpacity style={s.locationBar} activeOpacity={0.7}>
+            <Feather name="map-pin" size={14} color={colors.primary} />
+            <Text style={s.locationBarText} numberOfLines={1}>
+              {user.location.address}
+            </Text>
+            <Feather name="chevron-down" size={14} color="rgba(255,255,255,0.5)" />
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          style={s.searchBar}
+          onPress={() => router.push("/(tabs)/search")}
+          activeOpacity={0.85}
+        >
+          <Feather name="search" size={16} color={colors.mutedForeground} />
+          <Text style={s.searchPlaceholder}>Search plumber, electrician...</Text>
+          <View style={s.searchFilterBtn}>
+            <Feather name="sliders" size={14} color={colors.primary} />
+          </View>
+        </TouchableOpacity>
+
+        <View style={s.statsBar}>
+          <View style={s.statItem}>
+            <Text style={s.statNum}>142</Text>
+            <Text style={s.statLabel}>Workers Nearby</Text>
+          </View>
+          <View style={s.statSep} />
+          <View style={s.statItem}>
+            <Text style={s.statNum}>4.8★</Text>
+            <Text style={s.statLabel}>Avg. Rating</Text>
+          </View>
+          <View style={s.statSep} />
+          <View style={s.statItem}>
+            <Text style={s.statNum}>30min</Text>
+            <Text style={s.statLabel}>Avg. Response</Text>
+          </View>
+        </View>
+      </LinearGradient>
+
+      <View style={s.section}>
+        <View style={s.sectionHeader}>
+          <Text style={s.sectionTitle}>Services</Text>
+          <TouchableOpacity onPress={() => router.push("/(tabs)/search")}>
+            <Text style={s.seeAll}>See all →</Text>
           </TouchableOpacity>
         </View>
+        <ServiceCategoryGrid onSelect={(cat) => router.push("/(tabs)/search")} />
       </View>
 
-      <FlatList
-        data={filtered}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <PostCard
-            post={item}
-            onLikeToggle={handleLikeToggle}
-            onSaveToggle={handleSaveToggle}
-          />
-        )}
-        ListHeaderComponent={
-          <View>
-            <StoryReel />
-            <View style={s.divider} />
-            <CategoryFilter
-              selected={selectedCategory}
-              onSelect={setSelectedCategory}
-            />
-            <View style={s.divider} />
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={s.empty}>
-            <Feather name="inbox" size={40} color={colors.mutedForeground} />
-            <Text style={s.emptyText}>No posts in this category</Text>
-          </View>
-        }
-        contentInsetAdjustmentBehavior="automatic"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
-          />
-        }
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}
-      />
+      <View style={[s.section, s.sectionAlt]}>
+        <View style={s.sectionHeader}>
+          <Text style={s.sectionTitle}>Top Rated Nearby</Text>
+          <TouchableOpacity onPress={() => router.push("/(tabs)/search")}>
+            <Text style={s.seeAll}>See all →</Text>
+          </TouchableOpacity>
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={s.horizontalScroll}
+        >
+          {MOCK_WORKERS.map((w) => (
+            <WorkerCard key={w.id} worker={w} compact />
+          ))}
+        </ScrollView>
+      </View>
+
+      <View style={s.section}>
+        <View style={s.sectionHeader}>
+          <Text style={s.sectionTitle}>Recent Work</Text>
+        </View>
+      </View>
     </View>
+  );
+
+  return (
+    <FlatList
+      style={s.container}
+      data={posts}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => (
+        <ProjectCard post={item} onLikeToggle={handleLike} />
+      )}
+      ListHeaderComponent={header}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingBottom: insets.bottom + 90 }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+        />
+      }
+    />
   );
 }
 
 function styles(colors: ReturnType<typeof useColors>) {
   return StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.background,
+    container: { flex: 1, backgroundColor: colors.background },
+    hero: {
+      paddingHorizontal: 20,
+      paddingBottom: 20,
+      gap: 14,
     },
-    header: {
+    heroTop: {
       flexDirection: "row",
-      alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 16,
-      paddingBottom: 10,
-      backgroundColor: colors.background,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
+      alignItems: "flex-start",
     },
-    logoText: {
-      fontSize: 26,
+    greetBlock: { gap: 2 },
+    greetSub: {
+      fontSize: 13,
+      color: "rgba(255,255,255,0.6)",
+      fontWeight: "500",
+    },
+    greetName: {
+      fontSize: 24,
       fontWeight: "800",
-      color: colors.primary,
+      color: "#fff",
       letterSpacing: -0.5,
     },
-    headerRight: {
+    heroRight: { flexDirection: "row", alignItems: "center", gap: 10 },
+    userAvatar: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: "rgba(255,255,255,0.2)",
+    },
+    userAvatarFallback: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      backgroundColor: "rgba(255,255,255,0.15)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    locationBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "rgba(255,255,255,0.1)",
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+    },
+    locationBarText: {
+      flex: 1,
+      fontSize: 13,
+      color: "rgba(255,255,255,0.85)",
+      fontWeight: "500",
+    },
+    searchBar: {
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
+      backgroundColor: "#fff",
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
     },
-    locationChip: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
+    searchPlaceholder: {
+      flex: 1,
+      fontSize: 14,
+      color: colors.mutedForeground,
+    },
+    searchFilterBtn: {
+      width: 30,
+      height: 30,
+      borderRadius: 8,
       backgroundColor: colors.accent,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 20,
-    },
-    locationChipText: {
-      fontSize: 12,
-      color: colors.primary,
-      fontWeight: "600",
-      maxWidth: 100,
-    },
-    iconBtn: {
-      padding: 4,
-    },
-    divider: {
-      height: 1,
-      backgroundColor: colors.border,
-    },
-    empty: {
       alignItems: "center",
       justifyContent: "center",
-      paddingTop: 80,
+    },
+    statsBar: {
+      flexDirection: "row",
+      backgroundColor: "rgba(255,255,255,0.08)",
+      borderRadius: 12,
+      paddingVertical: 12,
+    },
+    statItem: { flex: 1, alignItems: "center", gap: 2 },
+    statNum: { fontSize: 15, fontWeight: "800", color: "#fff" },
+    statLabel: { fontSize: 10, color: "rgba(255,255,255,0.55)", fontWeight: "500" },
+    statSep: {
+      width: 1,
+      height: 28,
+      backgroundColor: "rgba(255,255,255,0.12)",
+      alignSelf: "center",
+    },
+    section: {
+      paddingTop: 20,
+      paddingBottom: 8,
       gap: 12,
     },
-    emptyText: {
-      fontSize: 15,
-      color: colors.mutedForeground,
+    sectionAlt: {
+      backgroundColor: colors.card,
+      paddingHorizontal: 0,
+      paddingBottom: 16,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 16,
+    },
+    sectionTitle: {
+      fontSize: 17,
+      fontWeight: "800",
+      color: colors.foreground,
+      letterSpacing: -0.3,
+    },
+    seeAll: {
+      fontSize: 13,
+      color: colors.primary,
+      fontWeight: "600",
+    },
+    horizontalScroll: {
+      paddingHorizontal: 16,
+      gap: 10,
+      paddingBottom: 4,
     },
   });
 }

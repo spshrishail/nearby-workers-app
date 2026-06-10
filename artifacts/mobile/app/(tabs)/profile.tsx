@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
 import {
   View,
@@ -17,6 +18,17 @@ import { MOCK_POSTS } from "@/constants/mockData";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
+type FeatherName = React.ComponentProps<typeof Feather>["name"];
+
+const MENU_ITEMS: { icon: FeatherName; label: string; sublabel: string }[] = [
+  { icon: "star", label: "My Reviews", sublabel: "See what people say about you" },
+  { icon: "bookmark", label: "Saved Workers", sublabel: "Workers you bookmarked" },
+  { icon: "map-pin", label: "Saved Addresses", sublabel: "Manage your locations" },
+  { icon: "bell", label: "Notifications", sublabel: "Manage alerts" },
+  { icon: "shield", label: "Privacy & Security", sublabel: "Account settings" },
+  { icon: "help-circle", label: "Help & Support", sublabel: "Get assistance" },
+];
+
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -24,8 +36,9 @@ export default function ProfileScreen() {
   const [activeTab, setActiveTab] = useState<"posts" | "saved">("posts");
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
-  const myPosts = user?.type === "worker" ? MOCK_POSTS.slice(0, 4) : [];
+  const myPosts = MOCK_POSTS.slice(0, 4);
   const savedPosts = MOCK_POSTS.filter((p) => p.isSaved);
+  const displayPosts = activeTab === "posts" ? myPosts : savedPosts;
 
   function handleLogout() {
     Alert.alert("Log Out", "Are you sure you want to log out?", [
@@ -47,302 +60,370 @@ export default function ProfileScreen() {
     <ScrollView
       style={s.container}
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ paddingBottom: insets.bottom + 80 }}
+      contentContainerStyle={{ paddingBottom: insets.bottom + 90 }}
     >
-      <View style={[s.header, { paddingTop: topPad + 10 }]}>
-        <Text style={s.headerTitle}>Profile</Text>
-        <TouchableOpacity onPress={handleLogout} style={s.logoutBtn}>
-          <Feather name="log-out" size={20} color={colors.destructive} />
-        </TouchableOpacity>
-      </View>
-
-      <View style={s.profileSection}>
-        <View style={s.avatarContainer}>
-          <Image
-            source={{
-              uri:
-                user?.avatar ||
-                `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 50 + 1)}`,
-            }}
-            style={s.avatar}
-            contentFit="cover"
-          />
-          {user?.type === "worker" && (
-            <View style={s.workerBadge}>
-              <Feather name="briefcase" size={12} color="#fff" />
-            </View>
-          )}
+      <LinearGradient
+        colors={[colors.navy, colors.navyMid]}
+        style={[s.hero, { paddingTop: topPad + 14 }]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <View style={s.heroHeader}>
+          <Text style={s.heroTitle}>My Profile</Text>
+          <TouchableOpacity style={s.settingsBtn} onPress={handleLogout}>
+            <Feather name="log-out" size={18} color="rgba(255,255,255,0.7)" />
+          </TouchableOpacity>
         </View>
 
-        <View style={s.userInfo}>
-          <Text style={s.name}>{user?.name || "User"}</Text>
-          {user?.type === "worker" && (
-            <View style={s.categoryBadge}>
-              <Text style={s.categoryText}>{user.category}</Text>
-            </View>
-          )}
-          {user?.type === "seeker" && (
-            <Text style={s.seekerLabel}>Work Seeker</Text>
-          )}
-          {user?.location && (
-            <View style={s.locationRow}>
-              <Feather name="map-pin" size={13} color={colors.mutedForeground} />
-              <Text style={s.locationText} numberOfLines={1}>
-                {user.location.address}
-              </Text>
-            </View>
-          )}
-          <Text style={s.phone}>+91 {user?.phone}</Text>
+        <View style={s.profileBlock}>
+          <View style={s.avatarWrap}>
+            <Image
+              source={{ uri: user?.avatar || `https://i.pravatar.cc/150?img=5` }}
+              style={s.avatar}
+              contentFit="cover"
+            />
+            <TouchableOpacity style={s.editAvatarBtn}>
+              <Feather name="camera" size={12} color="#fff" />
+            </TouchableOpacity>
+          </View>
+          <View style={s.profileMeta}>
+            <Text style={s.name}>{user?.name ?? "User"}</Text>
+            {user?.type === "worker" ? (
+              <View style={s.workerBadge}>
+                <Feather name="briefcase" size={11} color={colors.primary} />
+                <Text style={s.workerBadgeText}>{user.category}</Text>
+              </View>
+            ) : (
+              <View style={s.seekerBadge}>
+                <Feather name="search" size={11} color="rgba(255,255,255,0.7)" />
+                <Text style={s.seekerBadgeText}>Work Seeker</Text>
+              </View>
+            )}
+            {user?.location && (
+              <View style={s.locationRow}>
+                <Feather name="map-pin" size={11} color="rgba(255,255,255,0.5)" />
+                <Text style={s.locationText} numberOfLines={1}>
+                  {user.location.address}
+                </Text>
+              </View>
+            )}
+          </View>
         </View>
 
         {user?.type === "worker" && (
           <View style={s.statsRow}>
-            <View style={s.stat}>
+            <View style={s.statItem}>
               <Text style={s.statNum}>{myPosts.length}</Text>
-              <Text style={s.statLabel}>Posts</Text>
+              <Text style={s.statLabel}>Projects</Text>
             </View>
-            <View style={s.statDivider} />
-            <View style={s.stat}>
+            <View style={s.statSep} />
+            <View style={s.statItem}>
               <Text style={s.statNum}>142</Text>
               <Text style={s.statLabel}>Followers</Text>
             </View>
-            <View style={s.statDivider} />
-            <View style={s.stat}>
-              <Text style={s.statNum}>4.8</Text>
+            <View style={s.statSep} />
+            <View style={s.statItem}>
+              <Text style={s.statNum}>4.8 ★</Text>
               <Text style={s.statLabel}>Rating</Text>
             </View>
           </View>
         )}
 
         <View style={s.actionRow}>
-          <TouchableOpacity style={s.editBtn} activeOpacity={0.8}>
-            <Feather name="edit-2" size={14} color={colors.foreground} />
+          <TouchableOpacity style={s.editBtn} activeOpacity={0.85}>
+            <Feather name="edit-2" size={15} color={colors.foreground} />
             <Text style={s.editBtnText}>Edit Profile</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={s.shareBtn} activeOpacity={0.8}>
-            <Feather name="share-2" size={16} color={colors.foreground} />
+          <TouchableOpacity style={s.shareBtn} activeOpacity={0.85}>
+            <Feather name="share-2" size={15} color="rgba(255,255,255,0.8)" />
           </TouchableOpacity>
         </View>
-      </View>
+      </LinearGradient>
 
-      <View style={s.tabRow}>
-        <TouchableOpacity
-          style={[s.tab, activeTab === "posts" && s.tabActive]}
-          onPress={() => setActiveTab("posts")}
-        >
-          <Feather
-            name="grid"
-            size={20}
-            color={activeTab === "posts" ? colors.primary : colors.mutedForeground}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[s.tab, activeTab === "saved" && s.tabActive]}
-          onPress={() => setActiveTab("saved")}
-        >
-          <Feather
-            name="bookmark"
-            size={20}
-            color={activeTab === "saved" ? colors.primary : colors.mutedForeground}
-          />
-        </TouchableOpacity>
-      </View>
+      {user?.type === "worker" && (
+        <View style={s.gallery}>
+          <View style={s.tabRow}>
+            <TouchableOpacity
+              style={[s.tab, activeTab === "posts" && s.tabActive]}
+              onPress={() => setActiveTab("posts")}
+            >
+              <Feather
+                name="grid"
+                size={18}
+                color={activeTab === "posts" ? colors.primary : colors.mutedForeground}
+              />
+              <Text style={[s.tabText, activeTab === "posts" && s.tabTextActive]}>
+                My Work
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[s.tab, activeTab === "saved" && s.tabActive]}
+              onPress={() => setActiveTab("saved")}
+            >
+              <Feather
+                name="bookmark"
+                size={18}
+                color={activeTab === "saved" ? colors.primary : colors.mutedForeground}
+              />
+              <Text style={[s.tabText, activeTab === "saved" && s.tabTextActive]}>
+                Saved
+              </Text>
+            </TouchableOpacity>
+          </View>
 
-      {activeTab === "posts" ? (
-        myPosts.length > 0 ? (
-          <PostGrid posts={myPosts} colors={colors} />
-        ) : (
-          <View style={s.emptyGrid}>
-            <Feather name="image" size={36} color={colors.mutedForeground} />
-            <Text style={s.emptyText}>
-              {user?.type === "worker"
-                ? "No posts yet. Share your work!"
-                : "Only workers can post work photos."}
-            </Text>
-          </View>
-        )
-      ) : (
-        savedPosts.length > 0 ? (
-          <PostGrid posts={savedPosts} colors={colors} />
-        ) : (
-          <View style={s.emptyGrid}>
-            <Feather name="bookmark" size={36} color={colors.mutedForeground} />
-            <Text style={s.emptyText}>No saved posts</Text>
-          </View>
-        )
+          {displayPosts.length > 0 ? (
+            <View style={s.grid}>
+              {displayPosts.map((p) => (
+                <Image
+                  key={p.id}
+                  source={{ uri: p.imageUrl }}
+                  style={s.gridThumb}
+                  contentFit="cover"
+                />
+              ))}
+            </View>
+          ) : (
+            <View style={s.emptyGrid}>
+              <Feather name="image" size={28} color={colors.mutedForeground} />
+              <Text style={s.emptyText}>No posts yet</Text>
+            </View>
+          )}
+        </View>
       )}
+
+      <View style={s.menuSection}>
+        <Text style={s.menuHeader}>Account</Text>
+        {MENU_ITEMS.map((item, i) => (
+          <TouchableOpacity key={item.label} style={s.menuItem} activeOpacity={0.75}>
+            <View style={s.menuIconBox}>
+              <Feather name={item.icon} size={16} color={colors.primary} />
+            </View>
+            <View style={s.menuText}>
+              <Text style={s.menuLabel}>{item.label}</Text>
+              <Text style={s.menuSub}>{item.sublabel}</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color={colors.mutedForeground} />
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      <TouchableOpacity style={s.logoutCard} onPress={handleLogout} activeOpacity={0.85}>
+        <Feather name="log-out" size={16} color={colors.destructive} />
+        <Text style={s.logoutText}>Log Out</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }
 
-function PostGrid({
-  posts,
-  colors,
-}: {
-  posts: { id: string; imageUrl: string }[];
-  colors: ReturnType<typeof useColors>;
-}) {
-  return (
-    <View style={gridStyles.grid}>
-      {posts.map((post) => (
-        <Image
-          key={post.id}
-          source={{ uri: post.imageUrl }}
-          style={gridStyles.thumb}
-          contentFit="cover"
-        />
-      ))}
-    </View>
-  );
-}
-
-const gridStyles = StyleSheet.create({
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-  },
-  thumb: {
-    width: "33.33%",
-    aspectRatio: 1,
-    backgroundColor: "#e0e0e0",
-    borderWidth: 1,
-    borderColor: "#fff",
-  },
-});
-
 function styles(colors: ReturnType<typeof useColors>) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    header: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingHorizontal: 16,
-      paddingBottom: 10,
+    hero: {
+      paddingHorizontal: 20,
+      paddingBottom: 20,
+      gap: 18,
     },
-    headerTitle: {
+    heroHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    heroTitle: {
       fontSize: 22,
       fontWeight: "800",
-      color: colors.foreground,
+      color: "#fff",
+      letterSpacing: -0.4,
     },
-    logoutBtn: { padding: 4 },
-    profileSection: {
-      paddingHorizontal: 16,
-      paddingVertical: 20,
+    settingsBtn: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: "rgba(255,255,255,0.1)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    profileBlock: {
+      flexDirection: "row",
+      alignItems: "center",
       gap: 16,
     },
-    avatarContainer: { position: "relative", alignSelf: "center" },
+    avatarWrap: { position: "relative" },
     avatar: {
-      width: 90,
-      height: 90,
-      borderRadius: 45,
-      backgroundColor: colors.border,
-      borderWidth: 3,
-      borderColor: colors.primary,
+      width: 78,
+      height: 78,
+      borderRadius: 20,
+      borderWidth: 2.5,
+      borderColor: "rgba(255,255,255,0.3)",
     },
-    workerBadge: {
+    editAvatarBtn: {
       position: "absolute",
-      bottom: 2,
-      right: 2,
+      bottom: -3,
+      right: -3,
       width: 24,
       height: 24,
-      borderRadius: 12,
+      borderRadius: 8,
       backgroundColor: colors.primary,
       alignItems: "center",
       justifyContent: "center",
       borderWidth: 2,
-      borderColor: colors.background,
+      borderColor: colors.navyMid,
     },
-    userInfo: { alignItems: "center", gap: 4 },
-    name: { fontSize: 20, fontWeight: "800", color: colors.foreground },
-    categoryBadge: {
-      backgroundColor: colors.accent,
-      paddingHorizontal: 12,
-      paddingVertical: 4,
-      borderRadius: 20,
-    },
-    categoryText: { fontSize: 13, color: colors.primary, fontWeight: "600" },
-    seekerLabel: { fontSize: 13, color: colors.mutedForeground, fontWeight: "500" },
-    locationRow: {
+    profileMeta: { flex: 1, gap: 5 },
+    name: { fontSize: 20, fontWeight: "800", color: "#fff" },
+    workerBadge: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 4,
+      gap: 5,
+      backgroundColor: "#FFF1EB",
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 8,
+      alignSelf: "flex-start",
     },
-    locationText: {
-      fontSize: 13,
-      color: colors.mutedForeground,
-      maxWidth: 220,
+    workerBadgeText: { fontSize: 12, fontWeight: "700", color: colors.primary },
+    seekerBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      backgroundColor: "rgba(255,255,255,0.12)",
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 8,
+      alignSelf: "flex-start",
     },
-    phone: { fontSize: 13, color: colors.mutedForeground },
+    seekerBadgeText: { fontSize: 12, fontWeight: "600", color: "rgba(255,255,255,0.7)" },
+    locationRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+    locationText: { fontSize: 12, color: "rgba(255,255,255,0.55)", flex: 1 },
     statsRow: {
       flexDirection: "row",
-      justifyContent: "center",
-      alignItems: "center",
-      gap: 0,
-      backgroundColor: colors.secondary,
-      borderRadius: colors.radius,
-      paddingVertical: 14,
+      backgroundColor: "rgba(255,255,255,0.1)",
+      borderRadius: 14,
+      paddingVertical: 12,
     },
-    stat: { flex: 1, alignItems: "center", gap: 2 },
-    statNum: { fontSize: 18, fontWeight: "800", color: colors.foreground },
-    statLabel: { fontSize: 12, color: colors.mutedForeground },
-    statDivider: {
-      width: 1,
-      height: 30,
-      backgroundColor: colors.border,
-    },
-    actionRow: {
-      flexDirection: "row",
-      gap: 10,
-    },
+    statItem: { flex: 1, alignItems: "center", gap: 2 },
+    statNum: { fontSize: 16, fontWeight: "800", color: "#fff" },
+    statLabel: { fontSize: 10, color: "rgba(255,255,255,0.55)" },
+    statSep: { width: 1, height: 28, backgroundColor: "rgba(255,255,255,0.12)", alignSelf: "center" },
+    actionRow: { flexDirection: "row", gap: 10 },
     editBtn: {
       flex: 1,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: 6,
-      backgroundColor: colors.secondary,
-      borderRadius: colors.radius,
-      paddingVertical: 10,
-      borderWidth: 1,
-      borderColor: colors.border,
+      gap: 7,
+      backgroundColor: "#fff",
+      borderRadius: 12,
+      paddingVertical: 11,
     },
-    editBtnText: { fontSize: 14, fontWeight: "600", color: colors.foreground },
+    editBtnText: { fontSize: 14, fontWeight: "700", color: colors.foreground },
     shareBtn: {
-      backgroundColor: colors.secondary,
-      borderRadius: colors.radius,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderWidth: 1,
-      borderColor: colors.border,
+      width: 46,
+      height: 46,
+      borderRadius: 12,
+      backgroundColor: "rgba(255,255,255,0.12)",
       alignItems: "center",
       justifyContent: "center",
     },
+    gallery: {
+      backgroundColor: colors.card,
+      marginTop: 0,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
     tabRow: {
       flexDirection: "row",
-      borderTopWidth: 1,
       borderBottomWidth: 1,
-      borderColor: colors.border,
+      borderBottomColor: colors.border,
     },
     tab: {
       flex: 1,
+      flexDirection: "row",
       alignItems: "center",
-      paddingVertical: 12,
+      justifyContent: "center",
+      gap: 6,
+      paddingVertical: 13,
     },
     tabActive: {
-      borderBottomWidth: 2,
+      borderBottomWidth: 2.5,
       borderBottomColor: colors.primary,
+    },
+    tabText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: colors.mutedForeground,
+    },
+    tabTextActive: {
+      color: colors.primary,
+    },
+    grid: { flexDirection: "row", flexWrap: "wrap" },
+    gridThumb: {
+      width: "33.33%",
+      aspectRatio: 1,
+      backgroundColor: colors.border,
+      borderWidth: 1,
+      borderColor: colors.background,
     },
     emptyGrid: {
       alignItems: "center",
-      paddingTop: 60,
-      gap: 12,
+      paddingVertical: 40,
+      gap: 8,
     },
-    emptyText: {
-      fontSize: 14,
+    emptyText: { fontSize: 14, color: colors.mutedForeground },
+    menuSection: {
+      marginTop: 14,
+      backgroundColor: colors.card,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border,
+      paddingTop: 6,
+      paddingBottom: 4,
+    },
+    menuHeader: {
+      fontSize: 11,
+      fontWeight: "700",
       color: colors.mutedForeground,
-      textAlign: "center",
-      paddingHorizontal: 40,
+      letterSpacing: 0.8,
+      textTransform: "uppercase",
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+    },
+    menuItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      paddingVertical: 13,
+      gap: 14,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    menuIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      backgroundColor: colors.accent,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    menuText: { flex: 1, gap: 1 },
+    menuLabel: { fontSize: 14, fontWeight: "600", color: colors.foreground },
+    menuSub: { fontSize: 11, color: colors.mutedForeground },
+    logoutCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      marginHorizontal: 16,
+      marginTop: 14,
+      padding: 14,
+      backgroundColor: "#FFF0F0",
+      borderRadius: colors.radius,
+      borderWidth: 1,
+      borderColor: "#FFCDD2",
+    },
+    logoutText: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.destructive,
     },
   });
 }

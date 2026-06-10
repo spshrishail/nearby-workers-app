@@ -1,4 +1,5 @@
 import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useState, useMemo } from "react";
 import {
   View,
@@ -15,11 +16,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import WorkerCard from "@/components/WorkerCard";
 import { MOCK_WORKERS, CATEGORIES } from "@/constants/mockData";
 import { useColors } from "@/hooks/useColors";
-import { Feather as FeatherIcon } from "@expo/vector-icons";
 
-type FeatherIconName = React.ComponentProps<typeof FeatherIcon>["name"];
+type FeatherName = React.ComponentProps<typeof Feather>["name"];
 
-const ICON_MAP: Record<string, FeatherIconName> = {
+const ICON_MAP: Record<string, FeatherName> = {
   grid: "grid",
   droplet: "droplet",
   zap: "zap",
@@ -33,15 +33,18 @@ const ICON_MAP: Record<string, FeatherIconName> = {
   activity: "activity",
 };
 
+const SORT_OPTIONS = ["Nearest", "Top Rated", "Most Reviews"];
+
 export default function SearchScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
   const [selectedCat, setSelectedCat] = useState("all");
+  const [sortBy, setSortBy] = useState("Nearest");
 
   const results = useMemo(() => {
-    return MOCK_WORKERS.filter((w) => {
-      const matchQuery =
+    let list = MOCK_WORKERS.filter((w) => {
+      const matchQ =
         !query ||
         w.name.toLowerCase().includes(query.toLowerCase()) ||
         w.category.toLowerCase().includes(query.toLowerCase());
@@ -49,32 +52,40 @@ export default function SearchScreen() {
         selectedCat === "all" ||
         w.category.toLowerCase().replace(" ", "_") === selectedCat ||
         w.category.toLowerCase() === selectedCat;
-      return matchQuery && matchCat;
+      return matchQ && matchCat;
     });
-  }, [query, selectedCat]);
+    if (sortBy === "Top Rated") list = [...list].sort((a, b) => b.rating - a.rating);
+    if (sortBy === "Most Reviews") list = [...list].sort((a, b) => b.reviewCount - a.reviewCount);
+    return list;
+  }, [query, selectedCat, sortBy]);
 
   const s = styles(colors);
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
 
   return (
     <View style={s.container}>
-      <View style={[s.header, { paddingTop: topPad + 10 }]}>
+      <LinearGradient
+        colors={[colors.navy, colors.navyMid]}
+        style={[s.header, { paddingTop: topPad + 14 }]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
         <Text style={s.title}>Find Workers</Text>
-        <View style={s.searchBar}>
-          <Feather name="search" size={18} color={colors.mutedForeground} />
-          <TextInput
-            style={s.searchInput}
-            placeholder="Search by name or skill..."
-            placeholderTextColor={colors.mutedForeground}
-            value={query}
-            onChangeText={setQuery}
-            clearButtonMode="while-editing"
-          />
-          {query.length > 0 && Platform.OS !== "ios" && (
-            <TouchableOpacity onPress={() => setQuery("")}>
-              <Feather name="x" size={16} color={colors.mutedForeground} />
-            </TouchableOpacity>
-          )}
+        <View style={s.searchRow}>
+          <View style={s.searchBar}>
+            <Feather name="search" size={16} color={colors.mutedForeground} />
+            <TextInput
+              style={s.searchInput}
+              placeholder="Plumber, electrician, painter..."
+              placeholderTextColor={colors.mutedForeground}
+              value={query}
+              onChangeText={setQuery}
+              clearButtonMode="while-editing"
+            />
+          </View>
+          <TouchableOpacity style={s.filterBtn} activeOpacity={0.85}>
+            <Feather name="sliders" size={16} color="#fff" />
+          </TouchableOpacity>
         </View>
 
         <ScrollView
@@ -84,7 +95,7 @@ export default function SearchScreen() {
         >
           {CATEGORIES.map((cat) => {
             const isActive = selectedCat === cat.id;
-            const iconName: FeatherIconName = ICON_MAP[cat.icon] ?? "circle";
+            const iconName: FeatherName = ICON_MAP[cat.icon] ?? "circle";
             return (
               <TouchableOpacity
                 key={cat.id}
@@ -94,8 +105,8 @@ export default function SearchScreen() {
               >
                 <Feather
                   name={iconName}
-                  size={13}
-                  color={isActive ? "#fff" : colors.mutedForeground}
+                  size={12}
+                  color={isActive ? colors.foreground : "rgba(255,255,255,0.6)"}
                 />
                 <Text style={[s.catChipText, isActive && s.catChipTextActive]}>
                   {cat.label}
@@ -104,6 +115,26 @@ export default function SearchScreen() {
             );
           })}
         </ScrollView>
+      </LinearGradient>
+
+      <View style={s.sortRow}>
+        <Text style={s.resultCount}>
+          <Text style={s.resultNum}>{results.length}</Text> workers found
+        </Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.sortScroll}>
+          {SORT_OPTIONS.map((opt) => (
+            <TouchableOpacity
+              key={opt}
+              style={[s.sortChip, sortBy === opt && s.sortChipActive]}
+              onPress={() => setSortBy(opt)}
+              activeOpacity={0.8}
+            >
+              <Text style={[s.sortChipText, sortBy === opt && s.sortChipTextActive]}>
+                {opt}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
       </View>
 
       <FlatList
@@ -111,18 +142,17 @@ export default function SearchScreen() {
         keyExtractor={(w) => w.id}
         renderItem={({ item }) => <WorkerCard worker={item} />}
         contentContainerStyle={{
-          paddingTop: 12,
-          paddingBottom: insets.bottom + 80,
+          paddingTop: 8,
+          paddingBottom: insets.bottom + 90,
         }}
         showsVerticalScrollIndicator={false}
-        ListHeaderComponent={
-          <Text style={s.resultCount}>{results.length} workers nearby</Text>
-        }
         ListEmptyComponent={
           <View style={s.empty}>
-            <Feather name="users" size={40} color={colors.mutedForeground} />
-            <Text style={s.emptyText}>No workers found</Text>
-            <Text style={s.emptyHint}>Try a different search</Text>
+            <View style={s.emptyIcon}>
+              <Feather name="users" size={32} color={colors.mutedForeground} />
+            </View>
+            <Text style={s.emptyTitle}>No workers found</Text>
+            <Text style={s.emptyHint}>Try changing your filters</Text>
           </View>
         }
       />
@@ -134,70 +164,127 @@ function styles(colors: ReturnType<typeof useColors>) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: {
-      backgroundColor: colors.background,
-      paddingHorizontal: 16,
-      paddingBottom: 12,
-      gap: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
+      paddingHorizontal: 20,
+      paddingBottom: 16,
+      gap: 14,
     },
     title: {
-      fontSize: 24,
+      fontSize: 22,
       fontWeight: "800",
-      color: colors.foreground,
-      letterSpacing: -0.5,
+      color: "#fff",
+      letterSpacing: -0.4,
+    },
+    searchRow: {
+      flexDirection: "row",
+      gap: 10,
     },
     searchBar: {
+      flex: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
-      backgroundColor: colors.secondary,
-      borderRadius: colors.radius,
+      backgroundColor: "#fff",
+      borderRadius: 12,
       paddingHorizontal: 14,
-      paddingVertical: 12,
+      paddingVertical: 11,
     },
     searchInput: {
       flex: 1,
-      fontSize: 15,
+      fontSize: 14,
       color: colors.foreground,
+    },
+    filterBtn: {
+      width: 46,
+      height: 46,
+      borderRadius: 12,
+      backgroundColor: "rgba(255,255,255,0.15)",
+      alignItems: "center",
+      justifyContent: "center",
     },
     catRow: {
       gap: 8,
-      paddingRight: 8,
+      paddingBottom: 2,
     },
     catChip: {
       flexDirection: "row",
       alignItems: "center",
       gap: 5,
-      backgroundColor: colors.secondary,
       paddingHorizontal: 12,
       paddingVertical: 7,
       borderRadius: 20,
+      backgroundColor: "rgba(255,255,255,0.1)",
     },
-    catChipActive: { backgroundColor: colors.primary },
+    catChipActive: {
+      backgroundColor: "#fff",
+    },
     catChipText: {
       fontSize: 12,
-      fontWeight: "500",
-      color: colors.mutedForeground,
+      fontWeight: "600",
+      color: "rgba(255,255,255,0.7)",
     },
-    catChipTextActive: { color: "#fff", fontWeight: "600" },
+    catChipTextActive: {
+      color: colors.foreground,
+    },
+    sortRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      gap: 12,
+      backgroundColor: colors.card,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
     resultCount: {
       fontSize: 13,
       color: colors.mutedForeground,
-      paddingHorizontal: 16,
-      paddingBottom: 6,
+      fontWeight: "500",
+    },
+    resultNum: {
+      fontWeight: "800",
+      color: colors.foreground,
+    },
+    sortScroll: {
+      gap: 6,
+    },
+    sortChip: {
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+      borderRadius: 20,
+      backgroundColor: colors.secondary,
+      borderWidth: 1,
+      borderColor: "transparent",
+    },
+    sortChipActive: {
+      backgroundColor: colors.accent,
+      borderColor: colors.primary,
+    },
+    sortChipText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: colors.mutedForeground,
+    },
+    sortChipTextActive: {
+      color: colors.primary,
     },
     empty: {
       alignItems: "center",
-      justifyContent: "center",
       paddingTop: 80,
-      gap: 8,
+      gap: 10,
     },
-    emptyText: {
-      fontSize: 17,
-      fontWeight: "600",
+    emptyIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: 20,
+      backgroundColor: colors.secondary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    emptyTitle: {
+      fontSize: 16,
+      fontWeight: "700",
       color: colors.foreground,
     },
-    emptyHint: { fontSize: 14, color: colors.mutedForeground },
+    emptyHint: { fontSize: 13, color: colors.mutedForeground },
   });
 }
