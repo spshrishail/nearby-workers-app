@@ -9,16 +9,17 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
   Platform,
   ActivityIndicator,
   Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { useCreatePost, getListPostsQueryKey } from "@workspace/api-client-react";
 
 const WORK_CATEGORIES = [
   "Plumbing",
@@ -38,11 +39,13 @@ export default function CreateScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [category, setCategory] = useState("");
-  const [posting, setPosting] = useState(false);
   const [posted, setPosted] = useState(false);
+
+  const createPost = useCreatePost();
 
   const s = styles(colors);
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
@@ -78,26 +81,42 @@ export default function CreateScreen() {
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       aspect: [4, 3],
-      quality: 0.8,
+      quality: 0.5,
+      base64: true,
     });
     if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
+      const asset = result.assets[0];
+      if (asset.base64) {
+        setImageUri(`data:image/jpeg;base64,${asset.base64}`);
+      } else {
+        setImageUri(asset.uri);
+      }
     }
   }
 
   async function handlePost() {
     if (!caption.trim() || !category) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setPosting(true);
-    await new Promise((r) => setTimeout(r, 1500));
-    setPosting(false);
-    setPosted(true);
-    setTimeout(() => {
-      setPosted(false);
-      setImageUri(null);
-      setCaption("");
-      setCategory("");
-    }, 2500);
+    try {
+      await createPost.mutateAsync({
+        data: {
+          imageUrl: imageUri || `https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=600`,
+          caption: caption.trim(),
+          category,
+          location: user?.address || "Mumbai",
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() });
+      setPosted(true);
+      setTimeout(() => {
+        setPosted(false);
+        setImageUri(null);
+        setCaption("");
+        setCategory("");
+      }, 2500);
+    } catch {
+      Alert.alert("Error", "Could not post. Please try again.");
+    }
   }
 
   if (posted) {
@@ -190,10 +209,10 @@ export default function CreateScreen() {
       <TouchableOpacity
         style={[s.postBtn, !canPost && s.postBtnDisabled]}
         onPress={handlePost}
-        disabled={!canPost || posting}
+        disabled={!canPost || createPost.isPending}
         activeOpacity={0.85}
       >
-        {posting ? (
+        {createPost.isPending ? (
           <ActivityIndicator color="#fff" />
         ) : (
           <View style={s.postBtnContent}>
@@ -301,11 +320,6 @@ function styles(colors: ReturnType<typeof useColors>) {
       backgroundColor: colors.card,
       borderRadius: 20,
       marginHorizontal: 24,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.06,
-      shadowRadius: 8,
-      elevation: 3,
     },
     lockTitle: { fontSize: 20, fontWeight: "700", color: colors.foreground },
     lockSub: {

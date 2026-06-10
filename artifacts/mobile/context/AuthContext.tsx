@@ -4,17 +4,20 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useRef,
   ReactNode,
 } from "react";
 
 import { User } from "@/types";
 
-const AUTH_KEY = "@index_user";
+const TOKEN_KEY = "@index_token";
+const USER_KEY = "@index_user";
 
 interface AuthContextType {
   user: User | null;
+  token: string | null;
   isLoading: boolean;
-  login: (user: User) => Promise<void>;
+  login: (token: string, user: User) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (updates: Partial<User>) => Promise<void>;
 }
@@ -23,17 +26,22 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    loadUser();
+    loadAuth();
   }, []);
 
-  async function loadUser() {
+  async function loadAuth() {
     try {
-      const stored = await AsyncStorage.getItem(AUTH_KEY);
-      if (stored) {
-        setUser(JSON.parse(stored));
+      const [storedToken, storedUser] = await Promise.all([
+        AsyncStorage.getItem(TOKEN_KEY),
+        AsyncStorage.getItem(USER_KEY),
+      ]);
+      if (storedToken && storedUser) {
+        setToken(storedToken);
+        setUser(JSON.parse(storedUser));
       }
     } catch {
     } finally {
@@ -41,25 +49,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function login(newUser: User) {
-    await AsyncStorage.setItem(AUTH_KEY, JSON.stringify(newUser));
+  async function login(newToken: string, newUser: User) {
+    await Promise.all([
+      AsyncStorage.setItem(TOKEN_KEY, newToken),
+      AsyncStorage.setItem(USER_KEY, JSON.stringify(newUser)),
+    ]);
+    setToken(newToken);
     setUser(newUser);
   }
 
   async function logout() {
-    await AsyncStorage.removeItem(AUTH_KEY);
+    await Promise.all([
+      AsyncStorage.removeItem(TOKEN_KEY),
+      AsyncStorage.removeItem(USER_KEY),
+    ]);
+    setToken(null);
     setUser(null);
   }
 
   async function updateUser(updates: Partial<User>) {
     if (!user) return;
     const updated = { ...user, ...updates };
-    await AsyncStorage.setItem(AUTH_KEY, JSON.stringify(updated));
+    await AsyncStorage.setItem(USER_KEY, JSON.stringify(updated));
     setUser(updated);
   }
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, updateUser }}>
+    <AuthContext.Provider value={{ user, token, isLoading, login, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

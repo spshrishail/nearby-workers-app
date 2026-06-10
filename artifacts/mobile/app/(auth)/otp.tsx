@@ -8,19 +8,31 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useVerifyOtp } from "@workspace/api-client-react";
+import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
 
 export default function OtpScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { phone } = useLocalSearchParams<{ phone: string }>();
+  const { phone, demoCode } = useLocalSearchParams<{ phone: string; demoCode: string }>();
+  const { login } = useAuth();
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
-  const [loading, setLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(30);
   const refs = Array.from({ length: 6 }, () => useRef<TextInput>(null));
+
+  const verifyOtp = useVerifyOtp();
+
+  useEffect(() => {
+    if (demoCode && demoCode.length === 6) {
+      const digits = demoCode.split("");
+      setOtp(digits);
+    }
+  }, [demoCode]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -52,10 +64,33 @@ export default function OtpScreen() {
     const code = otp.join("");
     if (code.length < 6) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 1000));
-    setLoading(false);
-    router.replace({ pathname: "/(auth)/setup", params: { phone } });
+    try {
+      const result = await verifyOtp.mutateAsync({
+        data: { phone: phone ?? "", code },
+      });
+      await login(result.token, {
+        id: result.user.id,
+        phone: result.user.phone,
+        name: result.user.name,
+        type: result.user.type as "seeker" | "worker",
+        category: result.user.category,
+        bio: result.user.bio,
+        avatarUrl: result.user.avatarUrl,
+        latitude: result.user.latitude,
+        longitude: result.user.longitude,
+        address: result.user.address,
+      });
+
+      if (!result.user.name) {
+        router.replace({ pathname: "/(auth)/setup", params: { phone: phone ?? "" } });
+      } else {
+        router.replace("/(tabs)");
+      }
+    } catch {
+      Alert.alert("Invalid OTP", "Please check the code and try again.");
+      setOtp(["", "", "", "", "", ""]);
+      refs[0].current?.focus();
+    }
   }
 
   function handleResend() {
@@ -85,8 +120,16 @@ export default function OtpScreen() {
         <Text style={s.title}>Verify your number</Text>
         <Text style={s.subtitle}>
           We sent a 6-digit OTP to{"\n"}
-          <Text style={s.phone}>+91 {phone}</Text>
+          <Text style={s.phone}>{phone}</Text>
         </Text>
+
+        {demoCode ? (
+          <View style={s.demoBox}>
+            <Text style={s.demoLabel}>🧪 Demo OTP: </Text>
+            <Text style={s.demoCode}>{demoCode}</Text>
+            <Text style={s.demoLabel}> (auto-filled)</Text>
+          </View>
+        ) : null}
 
         <View style={s.otpRow}>
           {otp.map((digit, idx) => (
@@ -113,11 +156,11 @@ export default function OtpScreen() {
         <TouchableOpacity
           style={[s.btn, !isFull && s.btnDisabled]}
           onPress={handleVerify}
-          disabled={!isFull || loading}
+          disabled={!isFull || verifyOtp.isPending}
           activeOpacity={0.85}
         >
           <Text style={s.btnText}>
-            {loading ? "Verifying..." : "Verify OTP"}
+            {verifyOtp.isPending ? "Verifying..." : "Verify OTP"}
           </Text>
         </TouchableOpacity>
 
@@ -169,6 +212,26 @@ function styles(colors: ReturnType<typeof useColors>) {
     phone: {
       color: colors.foreground,
       fontWeight: "600",
+    },
+    demoBox: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.accent,
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    demoLabel: {
+      fontSize: 13,
+      color: colors.mutedForeground,
+    },
+    demoCode: {
+      fontSize: 15,
+      fontWeight: "800",
+      color: colors.primary,
+      letterSpacing: 2,
     },
     otpRow: {
       flexDirection: "row",

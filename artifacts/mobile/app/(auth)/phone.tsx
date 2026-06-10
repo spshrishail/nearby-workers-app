@@ -11,26 +11,36 @@ import {
   Platform,
   KeyboardAvoidingView,
   ScrollView,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useSendOtp } from "@workspace/api-client-react";
 import { useColors } from "@/hooks/useColors";
 
 export default function PhoneScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [phone, setPhone] = useState("");
-  const [loading, setLoading] = useState(false);
+
+  const sendOtp = useSendOtp();
 
   const isValid = phone.replace(/\D/g, "").length === 10;
 
   async function handleContinue() {
     if (!isValid) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 800));
-    setLoading(false);
-    router.push({ pathname: "/(auth)/otp", params: { phone } });
+    try {
+      const result = await sendOtp.mutateAsync({
+        data: { phone: `+91${phone}` },
+      });
+      router.push({
+        pathname: "/(auth)/otp",
+        params: { phone: `+91${phone}`, demoCode: result.demoCode ?? "" },
+      });
+    } catch {
+      Alert.alert("Error", "Could not send OTP. Please check your connection.");
+    }
   }
 
   const s = styles(colors);
@@ -83,10 +93,10 @@ export default function PhoneScreen() {
         <TouchableOpacity
           style={[s.btn, !isValid && s.btnDisabled]}
           onPress={handleContinue}
-          disabled={!isValid || loading}
+          disabled={!isValid || sendOtp.isPending}
           activeOpacity={0.85}
         >
-          {loading ? (
+          {sendOtp.isPending ? (
             <Text style={s.btnText}>Sending OTP...</Text>
           ) : (
             <View style={s.btnContent}>

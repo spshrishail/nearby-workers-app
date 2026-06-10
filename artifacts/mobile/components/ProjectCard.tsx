@@ -10,7 +10,7 @@ import { Post } from "@/types";
 
 interface ProjectCardProps {
   post: Post;
-  onLikeToggle?: (id: string) => void;
+  onLikeToggle?: (id: number) => void;
 }
 
 export default function ProjectCard({ post, onLikeToggle }: ProjectCardProps) {
@@ -40,7 +40,7 @@ export default function ProjectCard({ post, onLikeToggle }: ProjectCardProps) {
           onPress={() => router.push(`/worker/${post.workerId}`)}
           activeOpacity={0.8}
         >
-          <Image source={{ uri: post.workerAvatar }} style={s.workerAvatar} contentFit="cover" />
+          <Image source={{ uri: post.workerAvatarUrl }} style={s.workerAvatar} contentFit="cover" />
           <View style={s.workerInfo}>
             <Text style={s.workerName}>{post.workerName}</Text>
             <View style={s.workerMeta}>

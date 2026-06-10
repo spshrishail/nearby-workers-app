@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useState } from "react";
+import React from "react";
 import {
   View,
   Text,
@@ -9,19 +9,23 @@ import {
   StyleSheet,
   TouchableOpacity,
   Platform,
+  ActivityIndicator,
+  RefreshControl,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQueryClient } from "@tanstack/react-query";
 
-import { MOCK_NOTIFICATIONS } from "@/constants/mockData";
 import { useColors } from "@/hooks/useColors";
+import {
+  useListNotifications,
+  useMarkNotificationsRead,
+  getListNotificationsQueryKey,
+} from "@workspace/api-client-react";
 import { Notification } from "@/types";
 
 type FeatherName = React.ComponentProps<typeof Feather>["name"];
 
-const NOTIF_CONFIG: Record<
-  Notification["type"],
-  { icon: FeatherName; bg: string; iconColor: string }
-> = {
+const NOTIF_CONFIG: Record<string, { icon: FeatherName; bg: string; iconColor: string }> = {
   like: { icon: "heart", bg: "#FFEBEE", iconColor: "#E53935" },
   comment: { icon: "message-square", bg: "#E3F2FD", iconColor: "#1E88E5" },
   follow: { icon: "user-plus", bg: "#E8F5E9", iconColor: "#43A047" },
@@ -31,9 +35,18 @@ const NOTIF_CONFIG: Record<
 export default function NotificationsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const [notifications, setNotifications] = useState(MOCK_NOTIFICATIONS);
+  const queryClient = useQueryClient();
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+
+  const { data: notifications = [], isLoading, refetch } = useListNotifications();
+  const markRead = useMarkNotificationsRead();
+
   const unread = notifications.filter((n) => !n.isRead).length;
+
+  async function handleMarkAllRead() {
+    await markRead.mutateAsync();
+    queryClient.invalidateQueries({ queryKey: getListNotificationsQueryKey() });
+  }
 
   const s = styles(colors);
 
@@ -55,9 +68,7 @@ export default function NotificationsScreen() {
           {unread > 0 && (
             <TouchableOpacity
               style={s.markAllBtn}
-              onPress={() =>
-                setNotifications((n) => n.map((x) => ({ ...x, isRead: true })))
-              }
+              onPress={handleMarkAllRead}
             >
               <Text style={s.markAllText}>Mark all read</Text>
             </TouchableOpacity>
@@ -66,20 +77,31 @@ export default function NotificationsScreen() {
       </LinearGradient>
 
       <FlatList
-        data={notifications}
-        keyExtractor={(n) => n.id}
+        data={notifications as Notification[]}
+        keyExtractor={(n) => String(n.id)}
         renderItem={({ item }) => <NotifRow notif={item} colors={colors} />}
         contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 90 }}
         showsVerticalScrollIndicator={false}
         ItemSeparatorComponent={() => <View style={s.separator} />}
         ListEmptyComponent={
-          <View style={s.empty}>
-            <View style={s.emptyIcon}>
-              <Feather name="bell-off" size={30} color={colors.mutedForeground} />
+          isLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 48 }} />
+          ) : (
+            <View style={s.empty}>
+              <View style={s.emptyIcon}>
+                <Feather name="bell-off" size={30} color={colors.mutedForeground} />
+              </View>
+              <Text style={s.emptyTitle}>All caught up!</Text>
+              <Text style={s.emptyHint}>No new notifications</Text>
             </View>
-            <Text style={s.emptyTitle}>All caught up!</Text>
-            <Text style={s.emptyHint}>No new notifications</Text>
-          </View>
+          )
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={false}
+            onRefresh={refetch}
+            tintColor={colors.primary}
+          />
         }
       />
     </View>
@@ -93,7 +115,7 @@ function NotifRow({
   notif: Notification;
   colors: ReturnType<typeof useColors>;
 }) {
-  const cfg = NOTIF_CONFIG[notif.type];
+  const cfg = NOTIF_CONFIG[notif.type] ?? NOTIF_CONFIG.nearby;
   const s = rowStyles(colors);
 
   return (
@@ -102,19 +124,19 @@ function NotifRow({
       activeOpacity={0.75}
     >
       <View style={s.iconWrap}>
-        <Image source={{ uri: notif.userAvatar }} style={s.avatar} contentFit="cover" />
+        <Image source={{ uri: notif.fromUserAvatarUrl }} style={s.avatar} contentFit="cover" />
         <View style={[s.iconBadge, { backgroundColor: cfg.bg }]}>
           <Feather name={cfg.icon} size={10} color={cfg.iconColor} />
         </View>
       </View>
       <View style={s.content}>
         <Text style={s.text} numberOfLines={2}>
-          <Text style={s.bold}>{notif.userName}</Text>
+          <Text style={s.bold}>{notif.fromUserName}</Text>
           {"  "}{notif.message}
         </Text>
         <View style={s.footer}>
           <Feather name="clock" size={11} color={colors.mutedForeground} />
-          <Text style={s.time}>{notif.timeAgo} ago</Text>
+          <Text style={s.time}>{notif.timeAgo}</Text>
         </View>
       </View>
       {!notif.isRead && <View style={s.unreadDot} />}

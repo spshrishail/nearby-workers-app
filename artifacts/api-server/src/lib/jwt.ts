@@ -1,0 +1,20 @@
+import jwt from "jsonwebtoken";
+
+const secret = process.env.SESSION_SECRET ?? "dev-secret-change-in-prod";
+
+export interface JwtPayload {
+  userId: number;
+  phone: string;
+}
+
+export function signToken(payload: JwtPayload): string {
+  return jwt.sign(payload, secret, { expiresIn: "90d" });
+}
+
+export function verifyToken(token: string): JwtPayload | null {
+  try {
+    return jwt.verify(token, secret) as JwtPayload;
+  } catch {
+    return null;
+  }
+}

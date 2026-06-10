@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -10,12 +10,14 @@ import {
   Platform,
   TouchableOpacity,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import WorkerCard from "@/components/WorkerCard";
-import { MOCK_WORKERS, CATEGORIES } from "@/constants/mockData";
+import { CATEGORIES } from "@/constants/mockData";
 import { useColors } from "@/hooks/useColors";
+import { useListWorkers } from "@workspace/api-client-react";
 
 type FeatherName = React.ComponentProps<typeof Feather>["name"];
 
@@ -42,22 +44,17 @@ export default function SearchScreen() {
   const [selectedCat, setSelectedCat] = useState("all");
   const [sortBy, setSortBy] = useState("Nearest");
 
-  const results = useMemo(() => {
-    let list = MOCK_WORKERS.filter((w) => {
-      const matchQ =
-        !query ||
-        w.name.toLowerCase().includes(query.toLowerCase()) ||
-        w.category.toLowerCase().includes(query.toLowerCase());
-      const matchCat =
-        selectedCat === "all" ||
-        w.category.toLowerCase().replace(" ", "_") === selectedCat ||
-        w.category.toLowerCase() === selectedCat;
-      return matchQ && matchCat;
-    });
-    if (sortBy === "Top Rated") list = [...list].sort((a, b) => b.rating - a.rating);
-    if (sortBy === "Most Reviews") list = [...list].sort((a, b) => b.reviewCount - a.reviewCount);
-    return list;
-  }, [query, selectedCat, sortBy]);
+  const categoryParam = selectedCat === "all" ? undefined : selectedCat;
+  const { data: allWorkers = [], isLoading } = useListWorkers(
+    { category: categoryParam, q: query || undefined },
+    { query: { queryKey: ["workers", categoryParam, query], staleTime: 30_000 } },
+  );
+
+  const sorted = [...allWorkers].sort((a, b) => {
+    if (sortBy === "Top Rated") return b.rating - a.rating;
+    if (sortBy === "Most Reviews") return b.reviewCount - a.reviewCount;
+    return 0;
+  });
 
   const s = styles(colors);
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
@@ -119,7 +116,7 @@ export default function SearchScreen() {
 
       <View style={s.sortRow}>
         <Text style={s.resultCount}>
-          <Text style={s.resultNum}>{results.length}</Text> workers found
+          <Text style={s.resultNum}>{sorted.length}</Text> workers found
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.sortScroll}>
           {SORT_OPTIONS.map((opt) => (
@@ -138,8 +135,8 @@ export default function SearchScreen() {
       </View>
 
       <FlatList
-        data={results}
-        keyExtractor={(w) => w.id}
+        data={sorted}
+        keyExtractor={(w) => String(w.id)}
         renderItem={({ item }) => <WorkerCard worker={item} />}
         contentContainerStyle={{
           paddingTop: 8,
@@ -147,13 +144,17 @@ export default function SearchScreen() {
         }}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
-          <View style={s.empty}>
-            <View style={s.emptyIcon}>
-              <Feather name="users" size={32} color={colors.mutedForeground} />
+          isLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 48 }} />
+          ) : (
+            <View style={s.empty}>
+              <View style={s.emptyIcon}>
+                <Feather name="users" size={32} color={colors.mutedForeground} />
+              </View>
+              <Text style={s.emptyTitle}>No workers found</Text>
+              <Text style={s.emptyHint}>Try changing your filters</Text>
             </View>
-            <Text style={s.emptyTitle}>No workers found</Text>
-            <Text style={s.emptyHint}>Try changing your filters</Text>
-          </View>
+          )
         }
       />
     </View>

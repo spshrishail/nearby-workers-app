@@ -13,47 +13,82 @@ import {
   Linking,
   Platform,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQueryClient } from "@tanstack/react-query";
 
-import { MOCK_WORKERS, MOCK_POSTS } from "@/constants/mockData";
 import { useColors } from "@/hooks/useColors";
+import {
+  useGetWorker,
+  useToggleFollow,
+  useListPosts,
+  useToggleLike,
+  getGetWorkerQueryKey,
+  getListPostsQueryKey,
+} from "@workspace/api-client-react";
 
 export default function WorkerProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [following, setFollowing] = useState(false);
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"work" | "reviews">("work");
 
-  const worker = MOCK_WORKERS.find((w) => w.id === id);
-  const workerPosts = MOCK_POSTS.filter((p) => p.workerId === id);
+  const workerId = Number(id);
+  const { data: worker, isLoading } = useGetWorker(workerId);
+  const { data: allPosts = [] } = useListPosts();
+  const toggleFollow = useToggleFollow();
+  const toggleLike = useToggleLike();
 
-  if (!worker) {
-    return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
-        <Text style={{ color: colors.mutedForeground }}>Worker not found</Text>
-      </View>
-    );
-  }
+  const workerPosts = allPosts.filter((p) => p.workerId === workerId);
 
   function handleCall() {
+    if (!worker) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (Platform.OS !== "web") {
-      Linking.openURL(`tel:${worker!.phone}`);
+      Linking.openURL(`tel:${worker.phone}`);
     } else {
-      Alert.alert("Call", `${worker!.name}\n${worker!.phone}`);
+      Alert.alert("Call", `${worker.name}\n${worker.phone}`);
     }
   }
 
   function handleWhatsApp() {
+    if (!worker) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const num = worker!.phone.replace(/\D/g, "");
+    const num = worker.phone.replace(/\D/g, "");
     Linking.openURL(`https://wa.me/${num}?text=Hi, I found you on Index app. Are you available?`);
+  }
+
+  function handleFollow() {
+    if (!worker) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    toggleFollow.mutate(
+      { userId: workerId },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetWorkerQueryKey(workerId) });
+        },
+      },
+    );
   }
 
   const s = styles(colors);
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+
+  if (isLoading || !worker) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
+        {isLoading ? (
+          <ActivityIndicator color={colors.primary} size="large" />
+        ) : (
+          <Text style={{ color: colors.mutedForeground }}>Worker not found</Text>
+        )}
+      </View>
+    );
+  }
+
+  const isFollowing = worker.isFollowing;
 
   return (
     <View style={s.container}>
@@ -70,7 +105,7 @@ export default function WorkerProfileScreen() {
 
           <View style={s.heroBody}>
             <View style={s.avatarWrap}>
-              <Image source={{ uri: worker.avatar }} style={s.avatar} contentFit="cover" />
+              <Image source={{ uri: worker.avatarUrl }} style={s.avatar} contentFit="cover" />
               <View style={[s.onlineRing, { borderColor: colors.navyMid }]}>
                 <View style={[s.onlineDot, { backgroundColor: colors.success }]} />
               </View>
@@ -100,7 +135,7 @@ export default function WorkerProfileScreen() {
             </View>
             <View style={s.statSep} />
             <View style={s.statItem}>
-              <Text style={s.statNum}>{worker.followers + (following ? 1 : 0)}</Text>
+              <Text style={s.statNum}>{worker.followers}</Text>
               <Text style={s.statLabel}>Followers</Text>
             </View>
             <View style={s.statSep} />
@@ -116,20 +151,17 @@ export default function WorkerProfileScreen() {
 
         <View style={s.actionBar}>
           <TouchableOpacity
-            style={[s.followBtn, following && s.followBtnActive]}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setFollowing((f) => !f);
-            }}
+            style={[s.followBtn, isFollowing && s.followBtnActive]}
+            onPress={handleFollow}
             activeOpacity={0.85}
           >
             <Feather
-              name={following ? "user-check" : "user-plus"}
+              name={isFollowing ? "user-check" : "user-plus"}
               size={16}
-              color={following ? colors.primary : "#fff"}
+              color={isFollowing ? colors.primary : "#fff"}
             />
-            <Text style={[s.followBtnText, following && s.followBtnTextActive]}>
-              {following ? "Following" : "Follow"}
+            <Text style={[s.followBtnText, isFollowing && s.followBtnTextActive]}>
+              {isFollowing ? "Following" : "Follow"}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={s.iconBtn} onPress={handleCall} activeOpacity={0.85}>
@@ -170,7 +202,7 @@ export default function WorkerProfileScreen() {
             <View style={[s.infoCardIcon, { backgroundColor: "#FFF3E0" }]}>
               <Feather name="award" size={16} color="#FB8C00" />
             </View>
-            <Text style={s.infoCardNum}>12 yrs</Text>
+            <Text style={s.infoCardNum}>10+ yrs</Text>
             <Text style={s.infoCardLabel}>Experience</Text>
           </View>
         </View>
@@ -376,11 +408,6 @@ function styles(colors: ReturnType<typeof useColors>) {
       marginHorizontal: 16,
       borderRadius: colors.radius,
       gap: 6,
-      shadowColor: "#8895A7",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.07,
-      shadowRadius: 8,
-      elevation: 2,
     },
     bioLabel: { fontSize: 12, fontWeight: "700", color: colors.mutedForeground, textTransform: "uppercase", letterSpacing: 0.6 },
     bio: { fontSize: 14, color: colors.foreground, lineHeight: 21 },
@@ -397,11 +424,6 @@ function styles(colors: ReturnType<typeof useColors>) {
       padding: 12,
       alignItems: "center",
       gap: 5,
-      shadowColor: "#8895A7",
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.07,
-      shadowRadius: 8,
-      elevation: 2,
     },
     infoCardIcon: {
       width: 36,

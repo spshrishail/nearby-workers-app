@@ -24,7 +24,7 @@ export default function WorkerCard({ worker, compact = false }: WorkerCardProps)
     return (
       <TouchableOpacity style={s.compactCard} onPress={handlePress} activeOpacity={0.85}>
         <View style={s.compactAvatarWrap}>
-          <Image source={{ uri: worker.avatar }} style={s.compactAvatar} contentFit="cover" />
+          <Image source={{ uri: worker.avatarUrl }} style={s.compactAvatar} contentFit="cover" />
           <View style={[s.onlineDot, { backgroundColor: colors.success }]} />
         </View>
         <Text style={s.compactName} numberOfLines={1}>{worker.name.split(" ")[0]}</Text>
@@ -40,7 +40,7 @@ export default function WorkerCard({ worker, compact = false }: WorkerCardProps)
   return (
     <TouchableOpacity style={s.card} onPress={handlePress} activeOpacity={0.85}>
       <View style={s.avatarSection}>
-        <Image source={{ uri: worker.avatar }} style={s.avatar} contentFit="cover" />
+        <Image source={{ uri: worker.avatarUrl }} style={s.avatar} contentFit="cover" />
         <View style={s.availablePill}>
           <View style={[s.availableDot, { backgroundColor: colors.success }]} />
           <Text style={s.availableText}>Available</Text>

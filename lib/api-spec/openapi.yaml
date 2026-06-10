@@ -3,20 +3,30 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Index app API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: workers
+    description: Worker profiles
+  - name: posts
+    description: Work posts feed
+  - name: notifications
+    description: Notifications
+  - name: profile
+    description: User profile
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +34,507 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/otp:
+    post:
+      operationId: sendOtp
+      tags: [auth]
+      summary: Send OTP to phone (demo — returns code in response)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpInput"
+      responses:
+        "200":
+          description: OTP sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OtpSentResponse"
+
+  /auth/verify:
+    post:
+      operationId: verifyOtp
+      tags: [auth]
+      summary: Verify OTP and receive auth token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OtpVerifyInput"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid OTP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /auth/profile:
+    post:
+      operationId: setupProfile
+      tags: [auth]
+      summary: Complete profile setup after first login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileSetupInput"
+      responses:
+        "200":
+          description: Profile saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /workers:
+    get:
+      operationId: listWorkers
+      tags: [workers]
+      summary: List workers with optional filters
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: lat
+          in: query
+          schema:
+            type: number
+        - name: lng
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Workers list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WorkerProfile"
+
+  /workers/{id}:
+    get:
+      operationId: getWorker
+      tags: [workers]
+      summary: Get a single worker profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Worker profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerProfile"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /posts:
+    get:
+      operationId: listPosts
+      tags: [posts]
+      summary: Get feed posts
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: offset
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Feed posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FeedPost"
+    post:
+      operationId: createPost
+      tags: [posts]
+      summary: Create a work post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PostInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedPost"
+        "403":
+          description: Only workers can post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /posts/{id}/like:
+    post:
+      operationId: toggleLike
+      tags: [posts]
+      summary: Toggle like on a post
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Like state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeResponse"
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: Get current user notifications
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NotificationItem"
+
+  /notifications/read:
+    patch:
+      operationId: markNotificationsRead
+      tags: [notifications]
+      summary: Mark all notifications as read
+      responses:
+        "200":
+          description: Updated count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UpdatedCount"
+
+  /follow/{userId}:
+    post:
+      operationId: toggleFollow
+      tags: [workers]
+      summary: Follow or unfollow a worker
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Follow state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FollowResponse"
+
+  /profile:
+    patch:
+      operationId: updateProfile
+      tags: [profile]
+      summary: Update current user profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdateInput"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    AuthUser:
+      type: object
+      required: [id, phone, name, type]
+      properties:
+        id:
+          type: integer
+        phone:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+        category:
+          type: ["string", "null"]
+        bio:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        latitude:
+          type: ["number", "null"]
+        longitude:
+          type: ["number", "null"]
+        address:
+          type: ["string", "null"]
+
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/AuthUser"
+
+    WorkerProfile:
+      type: object
+      required: [id, name, category, rating, reviewCount, distance, location, avatarUrl, bio, isVerified, phone, followers, postCount, isFollowing]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+        rating:
+          type: number
+        reviewCount:
+          type: integer
+        distance:
+          type: string
+        location:
+          type: string
+        avatarUrl:
+          type: string
+        bio:
+          type: string
+        isVerified:
+          type: boolean
+        phone:
+          type: string
+        followers:
+          type: integer
+        postCount:
+          type: integer
+        isFollowing:
+          type: boolean
+
+    FeedPost:
+      type: object
+      required: [id, workerId, workerName, workerAvatarUrl, workerCategory, imageUrl, caption, likes, commentCount, timeAgo, location, isLiked]
+      properties:
+        id:
+          type: integer
+        workerId:
+          type: integer
+        workerName:
+          type: string
+        workerAvatarUrl:
+          type: string
+        workerCategory:
+          type: string
+        imageUrl:
+          type: string
+        caption:
+          type: string
+        likes:
+          type: integer
+        commentCount:
+          type: integer
+        timeAgo:
+          type: string
+        location:
+          type: string
+        isLiked:
+          type: boolean
+
+    NotificationItem:
+      type: object
+      required: [id, type, fromUserName, fromUserAvatarUrl, message, timeAgo, isRead]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        fromUserName:
+          type: string
+        fromUserAvatarUrl:
+          type: string
+        message:
+          type: string
+        timeAgo:
+          type: string
+        isRead:
+          type: boolean
+
+    OtpInput:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+
+    OtpSentResponse:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        demoCode:
+          type: ["string", "null"]
+
+    OtpVerifyInput:
+      type: object
+      required: [phone, code]
+      properties:
+        phone:
+          type: string
+        code:
+          type: string
+
+    ProfileSetupInput:
+      type: object
+      required: [name, type]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        category:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        address:
+          type: string
+        avatarUrl:
+          type: string
+
+    ProfileUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+        bio:
+          type: string
+        category:
+          type: string
+        avatarUrl:
+          type: string
+        address:
+          type: string
+
+    PostInput:
+      type: object
+      required: [imageUrl, caption, category]
+      properties:
+        imageUrl:
+          type: string
+        caption:
+          type: string
+        category:
+          type: string
+        location:
+          type: string
+
+    LikeResponse:
+      type: object
+      required: [liked, likes]
+      properties:
+        liked:
+          type: boolean
+        likes:
+          type: integer
+
+    FollowResponse:
+      type: object
+      required: [following, followers]
+      properties:
+        following:
+          type: boolean
+        followers:
+          type: integer
+
+    UpdatedCount:
+      type: object
+      required: [updated]
+      properties:
+        updated:
+          type: integer

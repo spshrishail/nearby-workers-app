@@ -12,36 +12,49 @@ import {
   Platform,
   RefreshControl,
   ScrollView,
-  Dimensions,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQueryClient } from "@tanstack/react-query";
 
 import ProjectCard from "@/components/ProjectCard";
 import ServiceCategoryGrid from "@/components/ServiceCategoryGrid";
 import WorkerCard from "@/components/WorkerCard";
-import { MOCK_POSTS, MOCK_WORKERS } from "@/constants/mockData";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import {
+  useListPosts,
+  useListWorkers,
+  useToggleLike,
+  getListPostsQueryKey,
+} from "@workspace/api-client-react";
 import { Post } from "@/types";
-
-const { width: W } = Dimensions.get("window");
 
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const [posts, setPosts] = useState<Post[]>(MOCK_POSTS);
+  const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
+
+  const { data: posts = [], isLoading: postsLoading } = useListPosts();
+  const { data: workers = [], isLoading: workersLoading } = useListWorkers();
+  const toggleLike = useToggleLike();
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await new Promise((r) => setTimeout(r, 900));
+    await queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() });
     setRefreshing(false);
-  }, []);
+  }, [queryClient]);
 
-  function handleLike(id: string) {
-    setPosts((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, isLiked: !p.isLiked } : p))
+  function handleLike(id: number) {
+    toggleLike.mutate(
+      { id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListPostsQueryKey() });
+        },
+      },
     );
   }
 
@@ -62,8 +75,8 @@ export default function HomeScreen() {
             <Text style={s.greetName}>{user?.name?.split(" ")[0] ?? "there"}</Text>
           </View>
           <View style={s.heroRight}>
-            {user?.avatar ? (
-              <Image source={{ uri: user.avatar }} style={s.userAvatar} contentFit="cover" />
+            {user?.avatarUrl ? (
+              <Image source={{ uri: user.avatarUrl }} style={s.userAvatar} contentFit="cover" />
             ) : (
               <View style={s.userAvatarFallback}>
                 <Feather name="user" size={18} color="#fff" />
@@ -72,11 +85,11 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {user?.location && (
+        {user?.address && (
           <TouchableOpacity style={s.locationBar} activeOpacity={0.7}>
             <Feather name="map-pin" size={14} color={colors.primary} />
             <Text style={s.locationBarText} numberOfLines={1}>
-              {user.location.address}
+              {user.address}
             </Text>
             <Feather name="chevron-down" size={14} color="rgba(255,255,255,0.5)" />
           </TouchableOpacity>
@@ -96,7 +109,7 @@ export default function HomeScreen() {
 
         <View style={s.statsBar}>
           <View style={s.statItem}>
-            <Text style={s.statNum}>142</Text>
+            <Text style={s.statNum}>{workers.length}</Text>
             <Text style={s.statLabel}>Workers Nearby</Text>
           </View>
           <View style={s.statSep} />
@@ -119,7 +132,7 @@ export default function HomeScreen() {
             <Text style={s.seeAll}>See all →</Text>
           </TouchableOpacity>
         </View>
-        <ServiceCategoryGrid onSelect={(cat) => router.push("/(tabs)/search")} />
+        <ServiceCategoryGrid onSelect={() => router.push("/(tabs)/search")} />
       </View>
 
       <View style={[s.section, s.sectionAlt]}>
@@ -129,15 +142,19 @@ export default function HomeScreen() {
             <Text style={s.seeAll}>See all →</Text>
           </TouchableOpacity>
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={s.horizontalScroll}
-        >
-          {MOCK_WORKERS.map((w) => (
-            <WorkerCard key={w.id} worker={w} compact />
-          ))}
-        </ScrollView>
+        {workersLoading ? (
+          <ActivityIndicator color={colors.primary} style={{ marginVertical: 16 }} />
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={s.horizontalScroll}
+          >
+            {workers.slice(0, 6).map((w) => (
+              <WorkerCard key={w.id} worker={w} compact />
+            ))}
+          </ScrollView>
+        )}
       </View>
 
       <View style={s.section}>
@@ -151,14 +168,19 @@ export default function HomeScreen() {
   return (
     <FlatList
       style={s.container}
-      data={posts}
-      keyExtractor={(item) => item.id}
+      data={posts as Post[]}
+      keyExtractor={(item) => String(item.id)}
       renderItem={({ item }) => (
         <ProjectCard post={item} onLikeToggle={handleLike} />
       )}
       ListHeaderComponent={header}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: insets.bottom + 90 }}
+      ListEmptyComponent={
+        postsLoading ? (
+          <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
+        ) : null
+      }
       refreshControl={
         <RefreshControl
           refreshing={refreshing}

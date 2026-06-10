@@ -1,35 +1,38 @@
 export interface User {
-  id: string;
+  id: number;
   phone: string;
   name: string;
   type: "seeker" | "worker";
-  category?: string;
-  location?: { latitude: number; longitude: number; address: string };
-  avatar?: string;
-  bio?: string;
+  category?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  address?: string | null;
 }
 
 export interface Worker {
-  id: string;
+  id: number;
   name: string;
   category: string;
   rating: number;
   reviewCount: number;
   distance: string;
   location: string;
-  avatar: string;
+  avatarUrl: string;
   bio: string;
   isVerified: boolean;
   phone: string;
   followers: number;
   postCount: number;
+  isFollowing: boolean;
 }
 
 export interface Post {
-  id: string;
-  workerId: string;
+  id: number;
+  workerId: number;
   workerName: string;
-  workerAvatar: string;
+  workerAvatarUrl: string;
   workerCategory: string;
   imageUrl: string;
   caption: string;
@@ -38,7 +41,6 @@ export interface Post {
   timeAgo: string;
   location: string;
   isLiked: boolean;
-  isSaved: boolean;
 }
 
 export interface Category {
@@ -48,10 +50,10 @@ export interface Category {
 }
 
 export interface Notification {
-  id: string;
-  type: "like" | "comment" | "follow" | "nearby";
-  userName: string;
-  userAvatar: string;
+  id: number;
+  type: string;
+  fromUserName: string;
+  fromUserAvatarUrl: string;
   message: string;
   timeAgo: string;
   isRead: boolean;

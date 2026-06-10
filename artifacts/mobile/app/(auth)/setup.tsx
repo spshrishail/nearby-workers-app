@@ -12,12 +12,13 @@ import {
   ScrollView,
   Platform,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useSetupProfile } from "@workspace/api-client-react";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
-import { User } from "@/types";
 
 const WORKER_CATEGORIES = [
   "Plumber",
@@ -37,7 +38,6 @@ const WORKER_CATEGORIES = [
 export default function SetupScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { phone } = useLocalSearchParams<{ phone: string }>();
   const { login } = useAuth();
 
   const [name, setName] = useState("");
@@ -49,7 +49,8 @@ export default function SetupScreen() {
     latitude: number;
     longitude: number;
   } | null>(null);
-  const [saving, setSaving] = useState(false);
+
+  const setupProfile = useSetupProfile();
 
   const canContinue =
     name.trim().length > 1 &&
@@ -97,26 +98,37 @@ export default function SetupScreen() {
   async function handleFinish() {
     if (!canContinue) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setSaving(true);
-    const user: User = {
-      id: Date.now().toString(),
-      phone: phone ?? "",
-      name: name.trim(),
-      type: type!,
-      ...(type === "worker" ? { category } : {}),
-      ...(locationCoords
-        ? {
-            location: {
-              ...locationCoords,
-              address: locationAddr,
-            },
-          }
-        : {}),
-      avatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 50) + 1}`,
-    };
-    await login(user);
-    setSaving(false);
-    router.replace("/(tabs)");
+    try {
+      const result = await setupProfile.mutateAsync({
+        data: {
+          name: name.trim(),
+          type: type!,
+          ...(type === "worker" ? { category } : {}),
+          ...(locationCoords
+            ? {
+                latitude: locationCoords.latitude,
+                longitude: locationCoords.longitude,
+                address: locationAddr,
+              }
+            : {}),
+        },
+      });
+      await login("", {
+        id: result.id,
+        phone: result.phone,
+        name: result.name,
+        type: result.type as "seeker" | "worker",
+        category: result.category,
+        bio: result.bio,
+        avatarUrl: result.avatarUrl,
+        latitude: result.latitude,
+        longitude: result.longitude,
+        address: result.address,
+      });
+      router.replace("/(tabs)");
+    } catch {
+      Alert.alert("Error", "Could not save profile. Please try again.");
+    }
   }
 
   const s = styles(colors);
@@ -251,11 +263,11 @@ export default function SetupScreen() {
       <TouchableOpacity
         style={[s.btn, !canContinue && s.btnDisabled]}
         onPress={handleFinish}
-        disabled={!canContinue || saving}
+        disabled={!canContinue || setupProfile.isPending}
         activeOpacity={0.85}
       >
         <Text style={s.btnText}>
-          {saving ? "Setting up..." : "Get Started"}
+          {setupProfile.isPending ? "Setting up..." : "Get Started"}
         </Text>
       </TouchableOpacity>
     </ScrollView>

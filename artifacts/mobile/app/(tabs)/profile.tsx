@@ -11,12 +11,13 @@ import {
   ScrollView,
   Platform,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { MOCK_POSTS } from "@/constants/mockData";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { useListPosts } from "@workspace/api-client-react";
 
 type FeatherName = React.ComponentProps<typeof Feather>["name"];
 
@@ -36,9 +37,9 @@ export default function ProfileScreen() {
   const [activeTab, setActiveTab] = useState<"posts" | "saved">("posts");
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
-  const myPosts = MOCK_POSTS.slice(0, 4);
-  const savedPosts = MOCK_POSTS.filter((p) => p.isSaved);
-  const displayPosts = activeTab === "posts" ? myPosts : savedPosts;
+
+  const { data: allPosts = [], isLoading: postsLoading } = useListPosts();
+  const myPosts = allPosts.filter((p) => p.workerId === user?.id);
 
   function handleLogout() {
     Alert.alert("Log Out", "Are you sure you want to log out?", [
@@ -78,7 +79,7 @@ export default function ProfileScreen() {
         <View style={s.profileBlock}>
           <View style={s.avatarWrap}>
             <Image
-              source={{ uri: user?.avatar || `https://i.pravatar.cc/150?img=5` }}
+              source={{ uri: user?.avatarUrl || `https://i.pravatar.cc/150?img=${(user?.id ?? 1) % 70}` }}
               style={s.avatar}
               contentFit="cover"
             />
@@ -99,11 +100,11 @@ export default function ProfileScreen() {
                 <Text style={s.seekerBadgeText}>Work Seeker</Text>
               </View>
             )}
-            {user?.location && (
+            {user?.address && (
               <View style={s.locationRow}>
                 <Feather name="map-pin" size={11} color="rgba(255,255,255,0.5)" />
                 <Text style={s.locationText} numberOfLines={1}>
-                  {user.location.address}
+                  {user.address}
                 </Text>
               </View>
             )}
@@ -118,7 +119,7 @@ export default function ProfileScreen() {
             </View>
             <View style={s.statSep} />
             <View style={s.statItem}>
-              <Text style={s.statNum}>142</Text>
+              <Text style={s.statNum}>—</Text>
               <Text style={s.statLabel}>Followers</Text>
             </View>
             <View style={s.statSep} />
@@ -171,9 +172,11 @@ export default function ProfileScreen() {
             </TouchableOpacity>
           </View>
 
-          {displayPosts.length > 0 ? (
+          {postsLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ marginVertical: 32 }} />
+          ) : myPosts.length > 0 ? (
             <View style={s.grid}>
-              {displayPosts.map((p) => (
+              {myPosts.map((p) => (
                 <Image
                   key={p.id}
                   source={{ uri: p.imageUrl }}
@@ -193,7 +196,7 @@ export default function ProfileScreen() {
 
       <View style={s.menuSection}>
         <Text style={s.menuHeader}>Account</Text>
-        {MENU_ITEMS.map((item, i) => (
+        {MENU_ITEMS.map((item) => (
           <TouchableOpacity key={item.label} style={s.menuItem} activeOpacity={0.75}>
             <View style={s.menuIconBox}>
               <Feather name={item.icon} size={16} color={colors.primary} />
@@ -326,7 +329,6 @@ function styles(colors: ReturnType<typeof useColors>) {
     },
     gallery: {
       backgroundColor: colors.card,
-      marginTop: 0,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
     },

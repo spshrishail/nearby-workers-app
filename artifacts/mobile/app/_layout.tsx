@@ -14,8 +14,8 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { AuthProvider } from "@/context/AuthContext";
-import { setBaseUrl } from "@workspace/api-client-react";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { setBaseUrl, setAuthTokenGetter } from "@workspace/api-client-react";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -23,6 +23,16 @@ const queryClient = new QueryClient();
 
 if (process.env.EXPO_PUBLIC_DOMAIN) {
   setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
+}
+
+function TokenWirer() {
+  const { token } = useAuth();
+
+  useEffect(() => {
+    setAuthTokenGetter(() => token ?? "");
+  }, [token]);
+
+  return null;
 }
 
 function RootLayoutNav() {
@@ -67,6 +77,7 @@ export default function RootLayout() {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
+            <TokenWirer />
             <GestureHandlerRootView>
               <KeyboardProvider>
                 <RootLayoutNav />
