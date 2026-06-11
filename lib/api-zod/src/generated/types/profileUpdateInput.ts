@@ -12,4 +12,7 @@ export interface ProfileUpdateInput {
   category?: string;
   avatarUrl?: string;
   address?: string;
+  experienceYears?: number;
+  startingPrice?: number;
+  responseTimeMinutes?: number;
 }

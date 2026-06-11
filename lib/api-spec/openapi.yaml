@@ -184,6 +184,10 @@ paths:
           in: query
           schema:
             type: string
+        - name: workerId
+          in: query
+          schema:
+            type: integer
         - name: offset
           in: query
           schema:
@@ -310,6 +314,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/AuthUser"
 
+  /profile/stats:
+    get:
+      operationId: getProfileStats
+      tags: [profile]
+      summary: Get current user stats (followers, following, posts)
+      responses:
+        "200":
+          description: User stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserStats"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
 components:
   schemas:
     HealthStatus:
@@ -350,6 +373,17 @@ components:
           type: ["number", "null"]
         address:
           type: ["string", "null"]
+
+    UserStats:
+      type: object
+      required: [followersCount, followingCount, postCount]
+      properties:
+        followersCount:
+          type: integer
+        followingCount:
+          type: integer
+        postCount:
+          type: integer
 
     AuthResponse:
       type: object
@@ -392,6 +426,12 @@ components:
           type: integer
         isFollowing:
           type: boolean
+        experienceYears:
+          type: ["integer", "null"]
+        startingPrice:
+          type: ["integer", "null"]
+        responseTimeMinutes:
+          type: ["integer", "null"]
 
     FeedPost:
       type: object
@@ -500,6 +540,12 @@ components:
           type: string
         address:
           type: string
+        experienceYears:
+          type: integer
+        startingPrice:
+          type: integer
+        responseTimeMinutes:
+          type: integer
 
     PostInput:
       type: object

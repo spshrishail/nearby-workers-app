@@ -23,4 +23,5 @@ export * from './postInput';
 export * from './profileSetupInput';
 export * from './profileUpdateInput';
 export * from './updatedCount';
+export * from './userStats';
 export * from './workerProfile';

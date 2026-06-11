@@ -32,6 +32,12 @@ export interface AuthUser {
   address?: string | null;
 }
 
+export interface UserStats {
+  followersCount: number;
+  followingCount: number;
+  postCount: number;
+}
+
 export interface AuthResponse {
   token: string;
   user: AuthUser;
@@ -52,6 +58,12 @@ export interface WorkerProfile {
   followers: number;
   postCount: number;
   isFollowing: boolean;
+  /** @nullable */
+  experienceYears?: number | null;
+  /** @nullable */
+  startingPrice?: number | null;
+  /** @nullable */
+  responseTimeMinutes?: number | null;
 }
 
 export interface FeedPost {
@@ -111,6 +123,9 @@ export interface ProfileUpdateInput {
   category?: string;
   avatarUrl?: string;
   address?: string;
+  experienceYears?: number;
+  startingPrice?: number;
+  responseTimeMinutes?: number;
 }
 
 export interface PostInput {
@@ -143,6 +158,7 @@ lng?: number;
 
 export type ListPostsParams = {
 category?: string;
+workerId?: number;
 offset?: number;
 limit?: number;
 };

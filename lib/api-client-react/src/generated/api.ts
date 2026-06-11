@@ -37,6 +37,7 @@ import type {
   ProfileSetupInput,
   ProfileUpdateInput,
   UpdatedCount,
+  UserStats,
   WorkerProfile
 } from './api.schemas';
 
@@ -1092,4 +1093,81 @@ export const useUpdateProfile = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getUpdateProfileMutationOptions(options));
     }
+
+export const getGetProfileStatsUrl = () => {
+
+
+
+
+  return `/api/profile/stats`
+}
+
+/**
+ * @summary Get current user stats (followers, following, posts)
+ */
+export const getProfileStats = async ( options?: RequestInit): Promise<UserStats> => {
+
+  return customFetch<UserStats>(getGetProfileStatsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProfileStatsQueryKey = () => {
+    return [
+    `/api/profile/stats`
+    ] as const;
+    }
+
+
+export const getGetProfileStatsQueryOptions = <TData = Awaited<ReturnType<typeof getProfileStats>>, TError = ErrorType<ApiError>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProfileStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProfileStatsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProfileStats>>> = ({ signal }) => getProfileStats({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProfileStats>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetProfileStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getProfileStats>>>
+export type GetProfileStatsQueryError = ErrorType<ApiError>
+
+
+/**
+ * @summary Get current user stats (followers, following, posts)
+ */
+
+export function useGetProfileStats<TData = Awaited<ReturnType<typeof getProfileStats>>, TError = ErrorType<ApiError>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getProfileStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetProfileStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 

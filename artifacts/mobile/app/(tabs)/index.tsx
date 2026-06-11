@@ -58,6 +58,20 @@ export default function HomeScreen() {
     );
   }
 
+  const avgRating = workers.length > 0
+    ? (workers.reduce((sum, w) => sum + w.rating, 0) / workers.length).toFixed(1)
+    : "—";
+
+  const avgResponse = workers.length > 0
+    ? Math.round(
+        workers
+          .filter((w) => w.responseTimeMinutes != null)
+          .reduce((sum, w) => sum + (w.responseTimeMinutes ?? 30), 0) /
+          Math.max(workers.filter((w) => w.responseTimeMinutes != null).length, 1),
+      )
+    : null;
+  const avgResponseLabel = avgResponse ? `${avgResponse}min` : "Quick";
+
   const s = styles(colors);
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
 
@@ -109,17 +123,17 @@ export default function HomeScreen() {
 
         <View style={s.statsBar}>
           <View style={s.statItem}>
-            <Text style={s.statNum}>{workers.length}</Text>
+            <Text style={s.statNum}>{workersLoading ? "…" : workers.length}</Text>
             <Text style={s.statLabel}>Workers Nearby</Text>
           </View>
           <View style={s.statSep} />
           <View style={s.statItem}>
-            <Text style={s.statNum}>4.8★</Text>
+            <Text style={s.statNum}>{workersLoading ? "…" : `${avgRating}★`}</Text>
             <Text style={s.statLabel}>Avg. Rating</Text>
           </View>
           <View style={s.statSep} />
           <View style={s.statItem}>
-            <Text style={s.statNum}>30min</Text>
+            <Text style={s.statNum}>{workersLoading ? "…" : avgResponseLabel}</Text>
             <Text style={s.statLabel}>Avg. Response</Text>
           </View>
         </View>

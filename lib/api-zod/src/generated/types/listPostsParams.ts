@@ -8,6 +8,7 @@
 
 export type ListPostsParams = {
 category?: string;
+workerId?: number;
 offset?: number;
 limit?: number;
 };

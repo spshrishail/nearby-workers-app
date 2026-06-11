@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { usersTable, postsTable, followsTable } from "@workspace/db";
-import { eq, and, count, ilike, or } from "drizzle-orm";
+import { eq, and, count } from "drizzle-orm";
 import {
   ListWorkersResponse,
   GetWorkerResponse,
@@ -11,14 +11,6 @@ import { requireAuth, optionalAuth } from "../middlewares/requireAuth";
 import { haversineKm } from "../lib/time";
 
 const router: IRouter = Router();
-
-function workerRating(id: number): number {
-  return Math.round((4.0 + (id % 10) / 10) * 10) / 10;
-}
-
-function workerReviewCount(id: number): number {
-  return (id * 7) % 50 + 5;
-}
 
 async function buildWorkerProfiles(
   workers: (typeof usersTable.$inferSelect)[],
@@ -63,21 +55,27 @@ async function buildWorkerProfiles(
         distance = km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)} km`;
       }
 
+      const rating = w.rating ? Number(w.rating) : 4.5;
+      const reviewCount = w.ratingCount ?? 0;
+
       return {
         id: w.id,
         name: w.name || "Worker",
         category: w.category ?? "General",
-        rating: workerRating(w.id),
-        reviewCount: workerReviewCount(w.id),
+        rating,
+        reviewCount,
         distance,
         location: w.address ?? "Mumbai",
-        avatarUrl: w.avatarUrl ?? `https://i.pravatar.cc/150?img=${w.id}`,
-        bio: w.bio ?? "Professional service provider",
-        isVerified: true,
+        avatarUrl: w.avatarUrl ?? `https://i.pravatar.cc/150?img=${(w.id % 70) + 1}`,
+        bio: w.bio ?? "Professional service provider. Available for bookings.",
+        isVerified: w.isVerified ?? false,
         phone: w.phone,
         followers: Number(followers),
         postCount: Number(postCount),
         isFollowing,
+        experienceYears: w.experienceYears ?? null,
+        startingPrice: w.startingPrice ?? null,
+        responseTimeMinutes: w.responseTimeMinutes ?? null,
       };
     }),
   );
@@ -91,19 +89,20 @@ router.get("/workers", optionalAuth, async (req, res): Promise<void> => {
     .from(usersTable)
     .where(eq(usersTable.type, "worker"));
 
-  if (category && category !== "All") {
+  if (category && category !== "All" && category !== "all") {
     workers = workers.filter(
       (w) => w.category?.toLowerCase() === category.toLowerCase(),
     );
   }
 
-  if (q) {
+  if (q && q.trim()) {
     const qLower = q.toLowerCase();
     workers = workers.filter(
       (w) =>
         w.name.toLowerCase().includes(qLower) ||
         w.category?.toLowerCase().includes(qLower) ||
-        w.bio?.toLowerCase().includes(qLower),
+        w.bio?.toLowerCase().includes(qLower) ||
+        w.address?.toLowerCase().includes(qLower),
     );
   }
 

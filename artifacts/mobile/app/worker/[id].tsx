@@ -37,11 +37,9 @@ export default function WorkerProfileScreen() {
 
   const workerId = Number(id);
   const { data: worker, isLoading } = useGetWorker(workerId);
-  const { data: allPosts = [] } = useListPosts();
+  const { data: workerPosts = [] } = useListPosts({ workerId });
   const toggleFollow = useToggleFollow();
   const toggleLike = useToggleLike();
-
-  const workerPosts = allPosts.filter((p) => p.workerId === workerId);
 
   function handleCall() {
     if (!worker) return;
@@ -73,6 +71,17 @@ export default function WorkerProfileScreen() {
     );
   }
 
+  function handleLike(postId: number) {
+    toggleLike.mutate(
+      { id: postId },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListPostsQueryKey({ workerId }) });
+        },
+      },
+    );
+  }
+
   const s = styles(colors);
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
 
@@ -88,7 +97,9 @@ export default function WorkerProfileScreen() {
     );
   }
 
-  const isFollowing = worker.isFollowing;
+  const priceLabel = worker.startingPrice ? `₹${worker.startingPrice}+` : "On request";
+  const responseLabel = worker.responseTimeMinutes ? `~${worker.responseTimeMinutes} min` : "Quick";
+  const experienceLabel = worker.experienceYears ? `${worker.experienceYears} yrs` : "Experienced";
 
   return (
     <View style={s.container}>
@@ -142,7 +153,7 @@ export default function WorkerProfileScreen() {
             <View style={s.statItem}>
               <View style={s.ratingRow}>
                 <Feather name="star" size={14} color="#F5A623" />
-                <Text style={s.statNum}>{worker.rating}</Text>
+                <Text style={s.statNum}>{worker.rating.toFixed(1)}</Text>
               </View>
               <Text style={s.statLabel}>{worker.reviewCount} reviews</Text>
             </View>
@@ -151,17 +162,17 @@ export default function WorkerProfileScreen() {
 
         <View style={s.actionBar}>
           <TouchableOpacity
-            style={[s.followBtn, isFollowing && s.followBtnActive]}
+            style={[s.followBtn, worker.isFollowing && s.followBtnActive]}
             onPress={handleFollow}
             activeOpacity={0.85}
           >
             <Feather
-              name={isFollowing ? "user-check" : "user-plus"}
+              name={worker.isFollowing ? "user-check" : "user-plus"}
               size={16}
-              color={isFollowing ? colors.primary : "#fff"}
+              color={worker.isFollowing ? colors.primary : "#fff"}
             />
-            <Text style={[s.followBtnText, isFollowing && s.followBtnTextActive]}>
-              {isFollowing ? "Following" : "Follow"}
+            <Text style={[s.followBtnText, worker.isFollowing && s.followBtnTextActive]}>
+              {worker.isFollowing ? "Following" : "Follow"}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity style={s.iconBtn} onPress={handleCall} activeOpacity={0.85}>
@@ -188,21 +199,21 @@ export default function WorkerProfileScreen() {
             <View style={[s.infoCardIcon, { backgroundColor: colors.accent }]}>
               <Feather name="dollar-sign" size={16} color={colors.primary} />
             </View>
-            <Text style={s.infoCardNum}>₹299+</Text>
+            <Text style={s.infoCardNum}>{priceLabel}</Text>
             <Text style={s.infoCardLabel}>Starting price</Text>
           </View>
           <View style={s.infoCard}>
             <View style={[s.infoCardIcon, { backgroundColor: "#E8F5E9" }]}>
               <Feather name="clock" size={16} color={colors.success} />
             </View>
-            <Text style={s.infoCardNum}>~30 min</Text>
+            <Text style={s.infoCardNum}>{responseLabel}</Text>
             <Text style={s.infoCardLabel}>Response time</Text>
           </View>
           <View style={s.infoCard}>
             <View style={[s.infoCardIcon, { backgroundColor: "#FFF3E0" }]}>
               <Feather name="award" size={16} color="#FB8C00" />
             </View>
-            <Text style={s.infoCardNum}>10+ yrs</Text>
+            <Text style={s.infoCardNum}>{experienceLabel}</Text>
             <Text style={s.infoCardLabel}>Experience</Text>
           </View>
         </View>
@@ -214,7 +225,7 @@ export default function WorkerProfileScreen() {
               onPress={() => setActiveTab("work")}
             >
               <Text style={[s.tabPillText, activeTab === "work" && s.tabPillTextActive]}>
-                Work Portfolio
+                Work Portfolio ({workerPosts.length})
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -222,7 +233,7 @@ export default function WorkerProfileScreen() {
               onPress={() => setActiveTab("reviews")}
             >
               <Text style={[s.tabPillText, activeTab === "reviews" && s.tabPillTextActive]}>
-                Reviews
+                Reviews ({worker.reviewCount})
               </Text>
             </TouchableOpacity>
           </View>
@@ -231,12 +242,21 @@ export default function WorkerProfileScreen() {
             workerPosts.length > 0 ? (
               <View style={s.grid}>
                 {workerPosts.map((p) => (
-                  <View key={p.id} style={s.gridItem}>
+                  <TouchableOpacity
+                    key={p.id}
+                    style={s.gridItem}
+                    activeOpacity={0.9}
+                    onPress={() => handleLike(p.id)}
+                  >
                     <Image source={{ uri: p.imageUrl }} style={s.gridImage} contentFit="cover" />
                     <View style={s.gridOverlay}>
                       <Text style={s.gridCaption} numberOfLines={2}>{p.caption}</Text>
+                      <View style={s.gridLikes}>
+                        <Feather name="heart" size={10} color="#fff" />
+                        <Text style={s.gridLikesText}>{p.likes}</Text>
+                      </View>
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </View>
             ) : (
@@ -246,26 +266,12 @@ export default function WorkerProfileScreen() {
               </View>
             )
           ) : (
-            <View style={s.reviewsPlaceholder}>
-              {[1, 2, 3].map((i) => (
-                <View key={i} style={s.reviewCard}>
-                  <View style={s.reviewHeader}>
-                    <Image
-                      source={{ uri: `https://i.pravatar.cc/50?img=${i * 10}` }}
-                      style={s.reviewAvatar}
-                      contentFit="cover"
-                    />
-                    <View style={s.reviewMeta}>
-                      <Text style={s.reviewName}>Customer {i}</Text>
-                      <Text style={s.reviewStars}>{"★".repeat(5)}</Text>
-                    </View>
-                    <Text style={s.reviewTime}>{i}w ago</Text>
-                  </View>
-                  <Text style={s.reviewText}>
-                    {["Excellent work! Very professional and punctual.", "Great service, highly recommend!", "Quick and quality work. Will hire again."][i - 1]}
-                  </Text>
-                </View>
-              ))}
+            <View style={s.reviewsEmpty}>
+              <Feather name="star" size={32} color={colors.mutedForeground} />
+              <Text style={s.emptyText}>No reviews yet</Text>
+              <Text style={s.reviewsEmptySubtext}>
+                This worker has {worker.reviewCount} ratings with a {worker.rating.toFixed(1)}★ average
+              </Text>
             </View>
           )}
         </View>
@@ -274,7 +280,7 @@ export default function WorkerProfileScreen() {
       <View style={[s.bottomBar, { paddingBottom: insets.bottom + 8 }]}>
         <View style={s.bottomPrice}>
           <Text style={s.bottomPriceLabel}>Starting from</Text>
-          <Text style={s.bottomPriceValue}>₹299</Text>
+          <Text style={s.bottomPriceValue}>{priceLabel}</Text>
         </View>
         <TouchableOpacity style={s.bookBtn} onPress={handleCall} activeOpacity={0.9}>
           <Feather name="phone" size={16} color="#fff" />
@@ -432,7 +438,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       alignItems: "center",
       justifyContent: "center",
     },
-    infoCardNum: { fontSize: 14, fontWeight: "800", color: colors.foreground },
+    infoCardNum: { fontSize: 13, fontWeight: "800", color: colors.foreground },
     infoCardLabel: { fontSize: 10, color: colors.mutedForeground, textAlign: "center" },
     portfolioSection: {
       marginTop: 16,
@@ -447,13 +453,13 @@ function styles(colors: ReturnType<typeof useColors>) {
       padding: 14,
     },
     tabPill: {
-      paddingHorizontal: 16,
+      paddingHorizontal: 14,
       paddingVertical: 7,
       borderRadius: 20,
       backgroundColor: colors.secondary,
     },
     tabPillActive: { backgroundColor: colors.navy },
-    tabPillText: { fontSize: 13, fontWeight: "600", color: colors.mutedForeground },
+    tabPillText: { fontSize: 12, fontWeight: "600", color: colors.mutedForeground },
     tabPillTextActive: { color: "#fff" },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 2, paddingHorizontal: 14 },
     gridItem: {
@@ -470,31 +476,29 @@ function styles(colors: ReturnType<typeof useColors>) {
       right: 0,
       backgroundColor: "rgba(15,27,53,0.65)",
       padding: 8,
+      gap: 4,
     },
     gridCaption: { fontSize: 10, color: "#fff", lineHeight: 14 },
+    gridLikes: { flexDirection: "row", alignItems: "center", gap: 4 },
+    gridLikesText: { fontSize: 10, color: "#fff", fontWeight: "700" },
     emptyPortfolio: {
       alignItems: "center",
       paddingVertical: 40,
       gap: 8,
     },
     emptyText: { fontSize: 13, color: colors.mutedForeground },
-    reviewsPlaceholder: {
-      paddingHorizontal: 14,
-      gap: 10,
-    },
-    reviewCard: {
-      backgroundColor: colors.background,
-      borderRadius: 12,
-      padding: 12,
+    reviewsEmpty: {
+      alignItems: "center",
+      paddingVertical: 36,
+      paddingHorizontal: 24,
       gap: 8,
     },
-    reviewHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
-    reviewAvatar: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.border },
-    reviewMeta: { flex: 1, gap: 2 },
-    reviewName: { fontSize: 13, fontWeight: "700", color: colors.foreground },
-    reviewStars: { fontSize: 11, color: "#F5A623" },
-    reviewTime: { fontSize: 11, color: colors.mutedForeground },
-    reviewText: { fontSize: 13, color: colors.foreground, lineHeight: 19 },
+    reviewsEmptySubtext: {
+      fontSize: 12,
+      color: colors.mutedForeground,
+      textAlign: "center",
+      lineHeight: 18,
+    },
     bottomBar: {
       position: "absolute",
       bottom: 0,

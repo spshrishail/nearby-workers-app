@@ -21,4 +21,10 @@ export interface WorkerProfile {
   followers: number;
   postCount: number;
   isFollowing: boolean;
+  /** @nullable */
+  experienceYears?: number | null;
+  /** @nullable */
+  startingPrice?: number | null;
+  /** @nullable */
+  responseTimeMinutes?: number | null;
 }

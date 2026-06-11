@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
-import { useListPosts } from "@workspace/api-client-react";
+import { useListPosts, useGetProfileStats } from "@workspace/api-client-react";
 
 type FeatherName = React.ComponentProps<typeof Feather>["name"];
 
@@ -38,8 +38,11 @@ export default function ProfileScreen() {
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
 
-  const { data: allPosts = [], isLoading: postsLoading } = useListPosts();
-  const myPosts = allPosts.filter((p) => p.workerId === user?.id);
+  const { data: myPosts = [], isLoading: postsLoading } = useListPosts(
+    user?.id ? { workerId: user.id } : undefined,
+  );
+
+  const { data: stats, isLoading: statsLoading } = useGetProfileStats();
 
   function handleLogout() {
     Alert.alert("Log Out", "Are you sure you want to log out?", [
@@ -111,21 +114,48 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {user?.type === "worker" && (
+        {user?.type === "worker" ? (
           <View style={s.statsRow}>
             <View style={s.statItem}>
-              <Text style={s.statNum}>{myPosts.length}</Text>
+              <Text style={s.statNum}>
+                {statsLoading ? "…" : (stats?.postCount ?? myPosts.length)}
+              </Text>
               <Text style={s.statLabel}>Projects</Text>
             </View>
             <View style={s.statSep} />
             <View style={s.statItem}>
-              <Text style={s.statNum}>—</Text>
+              <Text style={s.statNum}>
+                {statsLoading ? "…" : (stats?.followersCount ?? 0)}
+              </Text>
               <Text style={s.statLabel}>Followers</Text>
             </View>
             <View style={s.statSep} />
             <View style={s.statItem}>
-              <Text style={s.statNum}>4.8 ★</Text>
-              <Text style={s.statLabel}>Rating</Text>
+              <Text style={s.statNum}>
+                {statsLoading ? "…" : (stats?.followingCount ?? 0)}
+              </Text>
+              <Text style={s.statLabel}>Following</Text>
+            </View>
+          </View>
+        ) : (
+          <View style={s.statsRow}>
+            <View style={s.statItem}>
+              <Text style={s.statNum}>
+                {statsLoading ? "…" : (stats?.followingCount ?? 0)}
+              </Text>
+              <Text style={s.statLabel}>Following</Text>
+            </View>
+            <View style={s.statSep} />
+            <View style={s.statItem}>
+              <Text style={s.statNum}>
+                {statsLoading ? "…" : (stats?.followersCount ?? 0)}
+              </Text>
+              <Text style={s.statLabel}>Followers</Text>
+            </View>
+            <View style={s.statSep} />
+            <View style={s.statItem}>
+              <Text style={s.statNum}>{user?.address ? "📍" : "—"}</Text>
+              <Text style={s.statLabel}>Location</Text>
             </View>
           </View>
         )}
@@ -189,6 +219,7 @@ export default function ProfileScreen() {
             <View style={s.emptyGrid}>
               <Feather name="image" size={28} color={colors.mutedForeground} />
               <Text style={s.emptyText}>No posts yet</Text>
+              <Text style={s.emptySubText}>Share your work from the + tab</Text>
             </View>
           )}
         </View>
@@ -371,6 +402,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       gap: 8,
     },
     emptyText: { fontSize: 14, color: colors.mutedForeground },
+    emptySubText: { fontSize: 12, color: colors.mutedForeground },
     menuSection: {
       marginTop: 14,
       backgroundColor: colors.card,

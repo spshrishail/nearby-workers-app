@@ -31,11 +31,13 @@ export default function WorkerCard({ worker, compact = false }: WorkerCardProps)
         <Text style={s.compactCat} numberOfLines={1}>{worker.category}</Text>
         <View style={s.compactRating}>
           <Feather name="star" size={10} color="#F5A623" />
-          <Text style={s.compactRatingText}>{worker.rating}</Text>
+          <Text style={s.compactRatingText}>{worker.rating.toFixed(1)}</Text>
         </View>
       </TouchableOpacity>
     );
   }
+
+  const priceLabel = worker.startingPrice ? `₹${worker.startingPrice}` : null;
 
   return (
     <TouchableOpacity style={s.card} onPress={handlePress} activeOpacity={0.85}>
@@ -62,21 +64,30 @@ export default function WorkerCard({ worker, compact = false }: WorkerCardProps)
               <Text style={s.categoryText}>{worker.category}</Text>
             </View>
           </View>
-          <View style={s.priceBlock}>
-            <Text style={s.priceLabel}>From</Text>
-            <Text style={s.price}>₹299</Text>
-          </View>
+          {priceLabel && (
+            <View style={s.priceBlock}>
+              <Text style={s.priceLabel}>From</Text>
+              <Text style={s.price}>{priceLabel}</Text>
+            </View>
+          )}
         </View>
 
         <View style={s.statsRow}>
           <View style={s.ratingBlock}>
             <Feather name="star" size={12} color="#F5A623" />
-            <Text style={s.ratingText}>{worker.rating}</Text>
+            <Text style={s.ratingText}>{worker.rating.toFixed(1)}</Text>
             <Text style={s.reviewText}>({worker.reviewCount})</Text>
           </View>
           <View style={s.dot} />
           <Feather name="map-pin" size={11} color={colors.mutedForeground} />
           <Text style={s.distanceText}>{worker.distance}</Text>
+          {worker.experienceYears && (
+            <>
+              <View style={s.dot} />
+              <Feather name="award" size={11} color={colors.mutedForeground} />
+              <Text style={s.distanceText}>{worker.experienceYears}yr exp</Text>
+            </>
+          )}
         </View>
 
         <View style={s.bottomRow}>
@@ -181,6 +192,7 @@ function styles(colors: ReturnType<typeof useColors>) {
       flexDirection: "row",
       alignItems: "center",
       gap: 5,
+      flexWrap: "wrap",
     },
     ratingBlock: {
       flexDirection: "row",

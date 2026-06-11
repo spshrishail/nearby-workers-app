@@ -26,6 +26,9 @@ export interface Worker {
   followers: number;
   postCount: number;
   isFollowing: boolean;
+  experienceYears?: number | null;
+  startingPrice?: number | null;
+  responseTimeMinutes?: number | null;
 }
 
 export interface Post {

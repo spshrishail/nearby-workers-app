@@ -38,7 +38,7 @@ const WORKER_CATEGORIES = [
 export default function SetupScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { login } = useAuth();
+  const { login, token } = useAuth();
 
   const [name, setName] = useState("");
   const [type, setType] = useState<"seeker" | "worker" | null>(null);
@@ -113,7 +113,7 @@ export default function SetupScreen() {
             : {}),
         },
       });
-      await login("", {
+      await login(token ?? "", {
         id: result.id,
         phone: result.phone,
         name: result.name,

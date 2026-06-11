@@ -123,7 +123,10 @@ export const ListWorkersResponseItem = zod.object({
   "phone": zod.string(),
   "followers": zod.number(),
   "postCount": zod.number(),
-  "isFollowing": zod.boolean()
+  "isFollowing": zod.boolean(),
+  "experienceYears": zod.number().nullish(),
+  "startingPrice": zod.number().nullish(),
+  "responseTimeMinutes": zod.number().nullish()
 })
 export const ListWorkersResponse = zod.array(ListWorkersResponseItem)
 
@@ -149,7 +152,10 @@ export const GetWorkerResponse = zod.object({
   "phone": zod.string(),
   "followers": zod.number(),
   "postCount": zod.number(),
-  "isFollowing": zod.boolean()
+  "isFollowing": zod.boolean(),
+  "experienceYears": zod.number().nullish(),
+  "startingPrice": zod.number().nullish(),
+  "responseTimeMinutes": zod.number().nullish()
 })
 
 
@@ -158,6 +164,7 @@ export const GetWorkerResponse = zod.object({
  */
 export const ListPostsQueryParams = zod.object({
   "category": zod.coerce.string().optional(),
+  "workerId": zod.coerce.number().optional(),
   "offset": zod.coerce.number().optional(),
   "limit": zod.coerce.number().optional()
 })
@@ -247,7 +254,10 @@ export const UpdateProfileBody = zod.object({
   "bio": zod.string().optional(),
   "category": zod.string().optional(),
   "avatarUrl": zod.string().optional(),
-  "address": zod.string().optional()
+  "address": zod.string().optional(),
+  "experienceYears": zod.number().optional(),
+  "startingPrice": zod.number().optional(),
+  "responseTimeMinutes": zod.number().optional()
 })
 
 export const UpdateProfileResponse = zod.object({
@@ -261,6 +271,16 @@ export const UpdateProfileResponse = zod.object({
   "latitude": zod.number().nullish(),
   "longitude": zod.number().nullish(),
   "address": zod.string().nullish()
+})
+
+
+/**
+ * @summary Get current user stats (followers, following, posts)
+ */
+export const GetProfileStatsResponse = zod.object({
+  "followersCount": zod.number(),
+  "followingCount": zod.number(),
+  "postCount": zod.number()
 })
 
 

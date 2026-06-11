@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
-import { postsTable, likesTable, usersTable } from "@workspace/db";
+import { postsTable, likesTable, usersTable, notificationsTable } from "@workspace/db";
 import { eq, and, desc } from "drizzle-orm";
 import {
   ListPostsQueryParams,
@@ -32,7 +32,7 @@ async function buildFeedPost(
     id: post.id,
     workerId: worker.id,
     workerName: worker.name || "Worker",
-    workerAvatarUrl: worker.avatarUrl ?? `https://i.pravatar.cc/150?img=${worker.id}`,
+    workerAvatarUrl: worker.avatarUrl ?? `https://i.pravatar.cc/150?img=${(worker.id % 70) + 1}`,
     workerCategory: worker.category ?? "General",
     imageUrl: post.imageUrl,
     caption: post.caption,
@@ -47,6 +47,7 @@ async function buildFeedPost(
 router.get("/posts", optionalAuth, async (req, res): Promise<void> => {
   const query = ListPostsQueryParams.safeParse(req.query);
   const category = query.success ? query.data.category : undefined;
+  const workerId = query.success ? query.data.workerId : undefined;
   const offset = query.success ? (query.data.offset ?? 0) : 0;
   const limit = query.success ? (query.data.limit ?? 30) : 30;
 
@@ -57,9 +58,13 @@ router.get("/posts", optionalAuth, async (req, res): Promise<void> => {
     .limit(limit)
     .offset(offset);
 
-  const filtered = category
+  let filtered = category
     ? posts.filter((p) => p.category.toLowerCase() === category.toLowerCase())
     : posts;
+
+  if (workerId) {
+    filtered = filtered.filter((p) => p.userId === workerId);
+  }
 
   const feedPosts = await Promise.all(
     filtered.map(async (post) => {
@@ -158,6 +163,19 @@ router.post("/posts/:id/like", requireAuth, async (req, res): Promise<void> => {
       .returning();
     liked = true;
     newCount = updated.likesCount;
+
+    if (post.userId !== userId) {
+      const [liker] = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.id, userId));
+      await db.insert(notificationsTable).values({
+        userId: post.userId,
+        type: "like",
+        fromUserId: userId,
+        message: `${liker?.name ?? "Someone"} liked your post`,
+      });
+    }
   }
 
   res.json(ToggleLikeResponse.parse({ liked, likes: newCount }));

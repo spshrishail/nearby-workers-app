@@ -1,0 +1,2 @@
+- [DB Schema Extension Pattern](db-schema-extensions.md) — when adding nullable columns to existing rows, always add a backfill function that runs on server startup alongside seedIfEmpty.
+- [Setup Screen Token Bug](setup-token-bug.md) — after setupProfile, must call login(token, user) using the existing token from useAuth(), not an empty string.
